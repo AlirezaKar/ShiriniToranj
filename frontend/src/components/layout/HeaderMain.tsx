@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { fa } from "@/lib/i18n/fa";
 import { routes } from "@/lib/constants/routes";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { AccountLink } from "./AccountLink";
 import { CartBadge } from "./CartBadge";
 import { WalletBadge } from "./WalletBadge";
@@ -8,7 +9,7 @@ import { SearchForm } from "./SearchForm";
 
 export function HeaderMain() {
   return (
-    <div className="sticky top-0 z-50 bg-header-main text-primary-foreground shadow-md">
+    <div className="sticky top-0 z-50 w-full bg-header-main text-primary-foreground shadow-md">
       {/* Phone / small tablet */}
       <div className="space-y-3 px-4 py-3 lg:hidden">
         <div className="flex min-w-0 items-center justify-between gap-2">
@@ -22,6 +23,7 @@ export function HeaderMain() {
             <CartBadge />
             <WalletBadge />
             <AccountLink />
+            <ThemeToggle />
           </div>
         </div>
         <SearchForm className="w-full" />
@@ -46,6 +48,7 @@ export function HeaderMain() {
             textClassName="text-sm"
             showIconOnMobile={false}
           />
+          <ThemeToggle />
         </div>
       </div>
     </div>

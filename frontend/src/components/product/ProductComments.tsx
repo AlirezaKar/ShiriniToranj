@@ -6,15 +6,18 @@ import type { ThreadComment } from "@/types/api";
 
 type Props = {
   slug: string;
+  productTitle: string;
   comments: ThreadComment[];
 };
 
-export function ProductComments({ slug, comments }: Props) {
+export function ProductComments({ slug, productTitle, comments }: Props) {
   return (
     <CommentSection
       comments={comments}
       submitEndpoint={endpoints.productComments(slug)}
       showRating
+      context="product"
+      entityTitle={productTitle}
     />
   );
 }

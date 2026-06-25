@@ -4,6 +4,7 @@ export const endpoints = {
   categories: "/api/categories/",
   products: "/api/products/",
   product: (slug: string) => `/api/products/${encodeSlug(slug)}/`,
+  productStock: (slug: string) => `/api/products/${encodeSlug(slug)}/stock/`,
   productRelated: (slug: string) => `/api/products/${encodeSlug(slug)}/related/`,
   blog: "/api/blog/",
   blogPost: (slug: string) => `/api/blog/${encodeSlug(slug)}/`,
@@ -36,10 +37,31 @@ export const endpoints = {
   addresses: "/api/addresses/",
   address: (id: number) => `/api/addresses/${id}/`,
   adminBackups: "/api/admin/backups/",
+  manageUploadImage: "/api/manage/upload/image/",
+  manageUploadVideo: "/api/manage/upload/video/",
+  manageCategories: "/api/manage/categories/",
+  manageCategory: (slug: string) => `/api/manage/categories/${encodeSlug(slug)}/`,
+  manageProducts: "/api/manage/products/",
+  manageProduct: (slug: string) => `/api/manage/products/${encodeSlug(slug)}/`,
+  manageProductImages: (slug: string) => `/api/manage/products/${encodeSlug(slug)}/images/`,
+  manageProductImage: (slug: string, imageId: number) =>
+    `/api/manage/products/${encodeSlug(slug)}/images/${imageId}/`,
+  manageProductWeightOptions: (slug: string) =>
+    `/api/manage/products/${encodeSlug(slug)}/weight-options/`,
+  manageProductWeightOption: (slug: string, optionId: number) =>
+    `/api/manage/products/${encodeSlug(slug)}/weight-options/${optionId}/`,
+  manageBlog: "/api/manage/blog/",
+  manageBlogPost: (slug: string) => `/api/manage/blog/${encodeSlug(slug)}/`,
+  manageTutorials: "/api/manage/tutorials/",
+  manageTutorial: (slug: string) => `/api/manage/tutorials/${encodeSlug(slug)}/`,
+  manageCourses: "/api/manage/courses/",
+  manageCourse: (slug: string) => `/api/manage/courses/${encodeSlug(slug)}/`,
+  manageCourseEpisodes: (slug: string) => `/api/manage/courses/${encodeSlug(slug)}/episodes/`,
+  manageCourseEpisode: (courseSlug: string, episodeSlug: string) =>
+    `/api/manage/courses/${encodeSlug(courseSlug)}/episodes/${encodeSlug(episodeSlug)}/`,
 } as const;
 
-/** Avoid caching stale 404/empty responses for slug-based detail routes */
+/** Detail pages — short ISR; paired with React cache() in server-cache.ts */
 export const detailFetchOptions = {
-  revalidate: false as const,
-  cache: "no-store" as const,
+  revalidate: 120,
 };

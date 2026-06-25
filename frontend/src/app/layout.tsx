@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { DIRECTION, LANG } from "@/lib/constants/locale";
 import { vazirmatn } from "@/lib/fonts";
-import { fetchCategories } from "@/lib/api/products";
+import { getCategories } from "@/lib/api/server-cache";
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
+import { ThemeProvider } from "@/context/ThemeContext";
+import { DesktopBackBar } from "@/components/layout/DesktopBackBar";
 import { SiteHeader } from "@/components/layout/SiteHeader";
-import { MobileCategoryBar } from "@/components/layout/MobileCategoryBar";
 import { SiteFooter } from "@/components/layout/SiteFooter";
+import { MobileFloatingDock } from "@/components/layout/MobileFloatingDock";
 import { ScrollToTop } from "@/components/layout/ScrollToTop";
 import { SupportWidget } from "@/components/support/SupportWidget";
 import { JsonLd } from "@/lib/seo/JsonLd";
@@ -27,29 +29,46 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  let categories: Awaited<ReturnType<typeof fetchCategories>> = [];
+  let categories: Awaited<ReturnType<typeof getCategories>> = [];
   try {
-    categories = await fetchCategories();
+    categories = await getCategories();
   } catch {
     /* API may be offline during first setup */
   }
 
   return (
-    <html lang={LANG} dir={DIRECTION} className={`${vazirmatn.variable} h-full antialiased`}>
-      <body className={`${vazirmatn.className} flex min-h-full flex-col font-sans`}>
+    <html
+      lang={LANG}
+      dir={DIRECTION}
+      className={`${vazirmatn.variable} h-full antialiased`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("theme");var d=t==="dark"||(!t&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.classList.add("dark")}catch(e){}})();`,
+          }}
+        />
+      </head>
+      <body className={`${vazirmatn.className} min-h-full max-w-full font-sans`}>
         <JsonLd data={organizationSchema()} />
+        <ThemeProvider>
         <AuthProvider>
           <CartProvider>
-            <SiteHeader categories={categories} />
-            <main className="flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
-              {children}
-            </main>
-            <MobileCategoryBar categories={categories} />
-            <SiteFooter />
-            <ScrollToTop />
-            <SupportWidget />
+            <div className="flex min-h-full flex-col overflow-x-clip">
+              <SiteHeader categories={categories} />
+              <DesktopBackBar />
+              <main className="flex flex-grow flex-col pb-[calc(5.25rem+var(--product-sticky-stack,0px)+env(safe-area-inset-bottom,0px))] transition-[padding] duration-200 lg:pb-0">
+                {children}
+              </main>
+              <MobileFloatingDock />
+              <SiteFooter />
+              <ScrollToTop />
+              <SupportWidget />
+            </div>
           </CartProvider>
         </AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

@@ -47,7 +47,7 @@ _load_env_file(BASE_DIR / ".env")
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get(
     "DJANGO_SECRET_KEY",
-    "django-insecure--7-ombcrw5p)2lh2he#q@+3r&k!ll$utjs@cq#7#&e&&ue^#g_",
+    "",
 )
 
 # SECURITY WARNING: don't run with debug turned on in production!
@@ -65,6 +65,33 @@ if _extra_csrf:
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+REDIS_URL = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
+
+_use_redis_cache = os.environ.get("DJANGO_USE_REDIS_CACHE", "").lower() in ("1", "true", "yes")
+_use_locmem_cache = os.environ.get("DJANGO_USE_LOCMEM_CACHE", "").lower() in ("1", "true", "yes")
+
+if _use_locmem_cache or (DEBUG and not _use_redis_cache):
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "sweats-locmem",
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django_redis.cache.RedisCache",
+            "LOCATION": REDIS_URL,
+            "OPTIONS": {
+                "CLIENT_CLASS": "django_redis.client.DefaultClient",
+                "SOCKET_CONNECT_TIMEOUT": 2,
+                "SOCKET_TIMEOUT": 2,
+                "IGNORE_EXCEPTIONS": True,
+            },
+            "KEY_PREFIX": "sweats",
+        }
+    }
 
 
 # Application definition
@@ -93,6 +120,7 @@ INSTALLED_APPS = [
     'app_analytics',
     'app_chat',
     'app_content',
+    'app_manage',
 ]
 
 MIDDLEWARE = [
@@ -188,9 +216,14 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# Project-level static files (overrides django.contrib.admin assets at the same path).
+STATICFILES_DIRS = [BASE_DIR / "static"]
 
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# Absolute URLs in API responses when the request Host header is unavailable.
+PUBLIC_API_URL = os.environ.get("PUBLIC_API_URL", "http://127.0.0.1:8000").rstrip("/")
 
 # Database backups (gitignored at project root)
 BACKUP_DIR = Path(os.environ.get("BACKUP_DIR", str(BASE_DIR.parent / "backup")))
@@ -207,6 +240,8 @@ STORAGES = {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
 }
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_USER_MODEL = "app_account.User"
 
@@ -229,6 +264,8 @@ CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:3000",
     "http://localhost:3000",
+    "http://127.0.0.1:8080",
+    "http://localhost:8080",
 ]
 _extra_cors = os.environ.get("DJANGO_CORS_ORIGINS", "")
 if _extra_cors:
@@ -240,3 +277,39 @@ ZARINPAL_SANDBOX = os.environ.get("ZARINPAL_SANDBOX", "true").lower() in ("1", "
 FRONTEND_URL = _normalize_frontend_url(os.environ.get("FRONTEND_URL", "http://localhost:5173"))
 # When DEBUG and no merchant id: use /api/wallet/top-up/mock/ instead of Zarinpal.
 PAYMENT_GATEWAY_MOCK = os.environ.get("PAYMENT_GATEWAY_MOCK", "true").lower() in ("1", "true", "yes")
+
+# SMS OTP (mock logs codes to server console when DEBUG)
+SMS_GATEWAY_MOCK = os.environ.get("SMS_GATEWAY_MOCK", "true").lower() in ("1", "true", "yes")
+KAVENEGAR_API_KEY = os.environ.get("KAVENEGAR_API_KEY", "")
+KAVENEGAR_OTP_TEMPLATE = os.environ.get("KAVENEGAR_OTP_TEMPLATE", "verify")
+
+# Email (console backend in dev; SMTP in production)
+EMAIL_BACKEND = os.environ.get(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.console.EmailBackend",
+)
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "true").lower() in ("1", "true", "yes")
+DEFAULT_FROM_EMAIL = os.environ.get(
+    "DEFAULT_FROM_EMAIL",
+    "فروشگاه شیرینی <noreply@example.com>",
+)
+
+SHOP_NAME = os.environ.get("SHOP_NAME", "فروشگاه شیرینی")
+SHOP_SUPPORT_EMAIL = os.environ.get("SHOP_SUPPORT_EMAIL", "info@sweets-shop.example")
+SHOP_SUPPORT_PHONE = os.environ.get("SHOP_SUPPORT_PHONE", "09106165392")
+SHOP_SUPPORT_ADDRESS = os.environ.get(
+    "SHOP_SUPPORT_ADDRESS",
+    "تهران — محله نمونه، خیابان شیرینی، پلاک ۱۲",
+)
+SHOP_SUPPORT_HOURS = os.environ.get(
+    "SHOP_SUPPORT_HOURS",
+    "شنبه تا پنج‌شنبه، ۹ صبح تا ۲۱ — جمعه‌ها ۱۰ تا ۱۸",
+)
+SHOP_SUPPORT_RESPONSE = os.environ.get(
+    "SHOP_SUPPORT_RESPONSE",
+    "معمولاً در کمتر از یک روز کاری پاسخ می‌دهیم.",
+)

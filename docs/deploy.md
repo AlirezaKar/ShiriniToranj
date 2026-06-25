@@ -204,6 +204,84 @@ Point Vercel `NEXT_PUBLIC_API_URL` at your Render URL (`https://sweats-api.onren
 
 ---
 
+## Part 3 — Single VPS (Caddy + Redis + Postgres)
+
+Use this when you deploy everything on one Linux VPS instead of Vercel + Railway.
+
+### Architecture
+
+| Service | Port | Notes |
+|---------|------|-------|
+| Caddy | 80, 443 | TLS via Let's Encrypt (auto-renew) |
+| Next.js | 3000 (internal) | `npm run build && npm run start` |
+| Gunicorn | 8000 (internal) | `backend/Procfile` pattern, bind `127.0.0.1` |
+| Redis | 6379 | `docker compose up -d redis` or native install |
+| PostgreSQL | 5432 | Local or managed |
+
+### 1. DNS and firewall
+
+- `A` record: `example.com` → VPS IP
+- `A` record: `api.example.com` → VPS IP
+- Open ports **80** and **443** (and optionally **22** for SSH)
+
+### 2. Environment variables
+
+**Backend** (`backend/.env`):
+
+| Variable | Example |
+|----------|---------|
+| `DJANGO_SECRET_KEY` | long random string |
+| `DJANGO_DEBUG` | `false` |
+| `DATABASE_URL` | `postgresql://...` |
+| `REDIS_URL` | `redis://127.0.0.1:6379/0` |
+| `DJANGO_ALLOWED_HOSTS` | `api.example.com,127.0.0.1` |
+| `DJANGO_CORS_ORIGINS` | `https://example.com` |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://example.com` |
+| `FRONTEND_URL` | `https://example.com` |
+| `PUBLIC_API_URL` | `https://api.example.com` |
+| `REVALIDATE_SECRET` | same as frontend |
+| `SERVE_MEDIA` | `true` |
+
+**Frontend** (`frontend/.env` — set before `npm run build`):
+
+| Variable | Example |
+|----------|---------|
+| `NEXT_PUBLIC_API_URL` | `https://api.example.com` |
+| `NEXT_PUBLIC_SITE_URL` | `https://example.com` |
+| `REVALIDATE_SECRET` | same as backend |
+
+### 3. Start services
+
+```bash
+# Redis + Postgres (optional compose)
+docker compose up -d redis db
+
+cd backend
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py collectstatic --noinput
+gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 2 --timeout 120
+
+cd ../frontend
+npm ci && npm run build && npm run start -- -p 3000
+
+# Caddy (from repo root)
+export SITE_DOMAIN=example.com
+caddy run --config deploy/caddy/Caddyfile.prod
+```
+
+Or use `scripts/start-prod.sh` and systemd units in `deploy/systemd/`.
+
+### 4. Local dev with Caddy on :8080
+
+```cmd
+start-all-dev-proxy.cmd
+```
+
+Opens **http://localhost:8080** with API and Next.js behind Caddy. See `deploy/caddy/README.md`.
+
+---
+
 ## Troubleshooting
 
 ### CORS error in browser

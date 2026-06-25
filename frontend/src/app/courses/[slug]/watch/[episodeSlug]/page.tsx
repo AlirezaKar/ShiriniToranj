@@ -7,7 +7,7 @@ import { CourseWatchTracker } from "@/components/courses/CourseWatchTracker";
 import { VideoPlayer } from "@/components/courses/VideoPlayer";
 import { fa } from "@/lib/i18n/fa";
 import { routes } from "@/lib/constants/routes";
-import { fetchCourse } from "@/lib/api/courses";
+import { getCourseBySlug } from "@/lib/api/server-cache";
 import { ApiError } from "@/lib/api/client";
 import { buildPageMetadata, truncateDescription } from "@/lib/seo/metadata";
 import { JsonLd } from "@/lib/seo/JsonLd";
@@ -15,11 +15,13 @@ import { breadcrumbSchema, courseEpisodeVideoSchema } from "@/lib/seo/schemas";
 
 type Props = { params: Promise<{ slug: string; episodeSlug: string }> };
 
+export const revalidate = 120;
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug, episodeSlug } = await params;
 
   try {
-    const course = await fetchCourse(slug);
+    const course = await getCourseBySlug(slug);
     const episode = course.episodes.find((e) => e.slug === episodeSlug);
     if (!episode) {
       return buildPageMetadata({
@@ -54,7 +56,7 @@ export default async function CourseWatchPage({ params }: Props) {
 
   let course;
   try {
-    course = await fetchCourse(slug);
+    course = await getCourseBySlug(slug);
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) notFound();
     throw err;

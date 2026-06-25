@@ -1,7 +1,21 @@
 # Optional — not required. This project uses local PostgreSQL on port 5432 by default.
-# Only use this if you want a containerized database on host port 5433.
+# Use this file for containerized Postgres (5433) and Redis (6379) during dev/VPS prep.
 
 services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
   db:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -21,3 +35,4 @@ services:
 
 volumes:
   postgres_data:
+  redis_data:

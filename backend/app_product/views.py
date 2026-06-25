@@ -5,13 +5,38 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from app_product.models import Category, Comment, Product, ProductImage
+from app_product.models import Category, Comment, Product, ProductImage, ProductWeightOption
 from app_product.serializers import (
     CategorySerializer,
     CommentCreateSerializer,
     CommentSerializer,
     ProductDetailSerializer,
     ProductListSerializer,
+)
+from config.cache_utils import (
+    CATEGORIES_TTL,
+    PRODUCT_LIST_TTL,
+    _list_query_params,
+    api_response_cache_enabled,
+    categories_cache_key,
+    get_cached_list_response,
+    product_list_cache_key,
+    set_cached_list_response,
+)
+
+APPROVED_PRODUCT_COMMENTS = (
+    Comment.objects.filter(is_approved=True, parent__isnull=True)
+    .select_related("user")
+    .prefetch_related(
+        Prefetch(
+            "replies",
+            queryset=Comment.objects.filter(is_approved=True)
+            .select_related("user")
+            .order_by("created_at"),
+            to_attr="_prefetched_replies",
+        )
+    )
+    .order_by("-created_at")
 )
 
 
@@ -28,6 +53,17 @@ class CategoryListView(ListAPIView):
     def get_queryset(self):
         return Category.objects.filter(is_active=True).order_by("order", "name")
 
+    def list(self, request, *args, **kwargs):
+        if not api_response_cache_enabled():
+            return super().list(request, *args, **kwargs)
+        key = categories_cache_key()
+        cached = get_cached_list_response(request, key)
+        if cached is not None:
+            return Response(cached)
+        response = super().list(request, *args, **kwargs)
+        set_cached_list_response(key, response.data, CATEGORIES_TTL)
+        return response
+
 
 class ProductListView(ListAPIView):
     serializer_class = ProductListSerializer
@@ -37,7 +73,16 @@ class ProductListView(ListAPIView):
         qs = (
             Product.objects.filter(is_active=True)
             .select_related("category")
-            .prefetch_related("images")
+            .prefetch_related(
+                "images",
+                Prefetch(
+                    "weight_options",
+                    queryset=ProductWeightOption.objects.filter(is_active=True).order_by(
+                        "display_order", "id"
+                    ),
+                    to_attr="_prefetched_weight_options",
+                ),
+            )
             .order_by("-created_at")
         )
 
@@ -53,6 +98,17 @@ class ProductListView(ListAPIView):
 
         return qs
 
+    def list(self, request, *args, **kwargs):
+        if not api_response_cache_enabled():
+            return super().list(request, *args, **kwargs)
+        key = product_list_cache_key(_list_query_params(request))
+        cached = get_cached_list_response(request, key)
+        if cached is not None:
+            return Response(cached)
+        response = super().list(request, *args, **kwargs)
+        set_cached_list_response(key, response.data, PRODUCT_LIST_TTL)
+        return response
+
 
 class ProductDetailView(RetrieveAPIView):
     serializer_class = ProductDetailSerializer
@@ -64,8 +120,60 @@ class ProductDetailView(RetrieveAPIView):
             .select_related("category")
             .prefetch_related(
                 Prefetch("images", queryset=ProductImage.objects.order_by("order", "id")),
-                "comments",
+                Prefetch(
+                    "weight_options",
+                    queryset=ProductWeightOption.objects.filter(is_active=True).order_by(
+                        "display_order", "id"
+                    ),
+                    to_attr="_prefetched_weight_options",
+                ),
+                Prefetch(
+                    "comments",
+                    queryset=APPROVED_PRODUCT_COMMENTS[:50],
+                    to_attr="_prefetched_comments",
+                ),
             )
+        )
+
+
+class ProductStockView(APIView):
+    """Lightweight stock/unit snapshot for client-side PDP refresh."""
+
+    def get(self, request, slug):
+        product = (
+            Product.objects.filter(is_active=True, slug=slug)
+            .prefetch_related(
+                Prefetch(
+                    "weight_options",
+                    queryset=ProductWeightOption.objects.filter(is_active=True).order_by(
+                        "display_order", "id"
+                    ),
+                    to_attr="_prefetched_weight_options",
+                )
+            )
+            .first()
+        )
+        if not product:
+            return Response({"detail": "محصول یافت نشد."}, status=status.HTTP_404_NOT_FOUND)
+
+        from app_product.serializers import ProductWeightOptionSerializer
+
+        weight_options = []
+        if product.unit_type == Product.UnitType.WEIGHT:
+            options = getattr(product, "_prefetched_weight_options", None)
+            if options is None:
+                options = product.weight_options.filter(is_active=True).order_by(
+                    "display_order", "id"
+                )
+            weight_options = ProductWeightOptionSerializer(options, many=True).data
+
+        return Response(
+            {
+                "slug": product.slug,
+                "unit_type": product.unit_type,
+                "stock": product.stock,
+                "weight_options": weight_options,
+            }
         )
 
 

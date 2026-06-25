@@ -1,0 +1,16 @@
+# Production VPS — automatic Let's Encrypt TLS on ports 80 and 443
+# Set SITE_DOMAIN before starting, e.g. export SITE_DOMAIN=example.com
+# Requires: Next.js on :3000, Gunicorn on :8000, ports 80/443 open
+
+{$SITE_DOMAIN} {
+	encode gzip zstd
+	reverse_proxy 127.0.0.1:3000
+}
+
+api.{$SITE_DOMAIN} {
+	encode gzip zstd
+	reverse_proxy 127.0.0.1:8000 {
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-Host {host}
+	}
+}

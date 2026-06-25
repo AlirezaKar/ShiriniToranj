@@ -7,6 +7,7 @@ import { routes } from "@/lib/constants/routes";
 import { mainNavLinks } from "@/lib/constants/navigation";
 import { MegaMenu } from "./MegaMenu";
 import { MobileNav } from "./MobileNav";
+import { SuperuserNavLink } from "./SuperuserNavLink";
 import type { Category } from "@/types/api";
 
 type Props = { categories: Category[] };
@@ -42,6 +43,7 @@ export function Navbar({ categories }: Props) {
               </li>
             );
           })}
+          <SuperuserNavLink />
         </ul>
       </div>
     </nav>

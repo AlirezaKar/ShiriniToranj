@@ -4,10 +4,11 @@ import { MediaImage } from "@/components/ui/MediaImage";
 import { notFound } from "next/navigation";
 import { BlogArticleBody } from "@/components/blog/BlogArticleBody";
 import { CourseMaterials } from "@/components/courses/CourseMaterials";
+import { SuperuserInstanceActions } from "@/components/manage/SuperuserInstanceActions";
 import { fa } from "@/lib/i18n/fa";
 import { routes } from "@/lib/constants/routes";
 import { formatPrice } from "@/lib/utils/formatPrice";
-import { fetchCourse } from "@/lib/api/courses";
+import { getCourseBySlug } from "@/lib/api/server-cache";
 import { ApiError } from "@/lib/api/client";
 import { buildPageMetadata, truncateDescription } from "@/lib/seo/metadata";
 import { JsonLd } from "@/lib/seo/JsonLd";
@@ -15,11 +16,13 @@ import { breadcrumbSchema, courseSchema } from "@/lib/seo/schemas";
 
 type Props = { params: Promise<{ slug: string }> };
 
+export const revalidate = 120;
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
 
   try {
-    const course = await fetchCourse(slug);
+    const course = await getCourseBySlug(slug);
     return buildPageMetadata({
       title: course.title,
       description: truncateDescription(course.description.replace(/<[^>]+>/g, " ")),
@@ -44,7 +47,7 @@ export default async function CourseDetailPage({ params }: Props) {
 
   let course;
   try {
-    course = await fetchCourse(slug);
+    course = await getCourseBySlug(slug);
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) notFound();
     throw err;
@@ -78,6 +81,10 @@ export default async function CourseDetailPage({ params }: Props) {
         {" / "}
         <span className="text-foreground">{course.title}</span>
       </nav>
+
+      <div className="mb-6">
+        <SuperuserInstanceActions entity="course" slug={slug} title={course.title} />
+      </div>
 
       <div className="grid gap-8 lg:grid-cols-12">
         <div className="lg:col-span-8">

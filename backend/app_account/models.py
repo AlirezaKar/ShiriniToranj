@@ -1,3 +1,5 @@
+import uuid
+
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -63,6 +65,35 @@ class User(AbstractUser):
 
     def __repr__(self) -> str:
         return self.username
+
+    def requires_login_otp(self) -> bool:
+        return not (self.is_staff or self.is_superuser)
+
+
+class LoginOtpChallenge(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        User,
+        verbose_name=_("کاربر"),
+        on_delete=models.CASCADE,
+        related_name="login_otp_challenges",
+    )
+    code_hash = models.CharField(_("هش کد"), max_length=128)
+    expires_at = models.DateTimeField(_("انقضا"))
+    attempts = models.PositiveSmallIntegerField(_("تلاش‌ها"), default=0)
+    consumed_at = models.DateTimeField(_("مصرف‌شده در"), null=True, blank=True)
+    created_at = models.DateTimeField(_("تاریخ ایجاد"), auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("چالش OTP ورود")
+        verbose_name_plural = _("چالش‌های OTP ورود")
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "-created_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"OTP {self.user_id} ({self.id})"
 
 
 class Address(models.Model):

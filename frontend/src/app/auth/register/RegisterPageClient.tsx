@@ -1,28 +1,38 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { fa } from "@/lib/i18n/fa";
 import { routes } from "@/lib/constants/routes";
+import { redirectOnce, resetRedirectGuard } from "@/lib/utils/navigation";
 
 export default function RegisterPageClient() {
-  const { register, user } = useAuth();
+  const { register, user, loading: authLoading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
+  const redirectGuard = useRef<string | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (user) router.replace(routes.profile);
-  }, [user, router]);
+    if (!user) {
+      resetRedirectGuard(redirectGuard);
+      return;
+    }
+    if (authLoading) return;
+    redirectOnce(router, routes.profile, pathname, redirectGuard);
+  }, [authLoading, user, router, pathname]);
 
-  if (user) {
+  if (authLoading || user) {
     return <p className="p-8 text-center text-muted-foreground">{fa.common.loading}</p>;
   }
 
@@ -41,6 +51,8 @@ export default function RegisterPageClient() {
       await register({
         username,
         password,
+        email: email.trim(),
+        phone_number: phoneNumber.trim(),
         first_name: firstName,
         last_name: lastName,
       });
@@ -65,6 +77,32 @@ export default function RegisterPageClient() {
             onChange={(e) => setUsername(e.target.value)}
             className="mt-1 w-full rounded-lg border border-border px-4 py-2"
             autoComplete="username"
+            required
+          />
+        </div>
+        <div>
+          <label className="text-sm font-medium">{fa.auth.email}</label>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="mt-1 w-full rounded-lg border border-border px-4 py-2"
+            autoComplete="email"
+            placeholder={fa.auth.emailHint}
+            dir="ltr"
+            required
+          />
+        </div>
+        <div>
+          <label className="text-sm font-medium">{fa.auth.phoneNumber}</label>
+          <input
+            value={phoneNumber}
+            onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, "").slice(0, 11))}
+            className="mt-1 w-full rounded-lg border border-border px-4 py-2"
+            autoComplete="tel"
+            inputMode="numeric"
+            placeholder={fa.auth.phoneHint}
+            dir="ltr"
             required
           />
         </div>

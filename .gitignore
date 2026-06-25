@@ -15,6 +15,9 @@ plan/
 # Docker (local overrides only)
 docker-compose.override.yml
 
+# Portable Caddy binary (downloaded by scripts/install-caddy.cmd)
+deploy/caddy/caddy.exe
+
 # --- Django / Python ---
 __pycache__/
 *.py[cod]

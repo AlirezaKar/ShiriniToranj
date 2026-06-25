@@ -165,6 +165,9 @@ class CourseListSerializer(serializers.ModelSerializer):
         return absolute_media_url(self.context.get("request"), obj.thumbnail)
 
     def get_first_episode_slug(self, obj: Course) -> str | None:
+        annotated = getattr(obj, "first_episode_slug", None)
+        if annotated:
+            return annotated
         episodes = list(obj.episodes.all())
         if not episodes:
             return None

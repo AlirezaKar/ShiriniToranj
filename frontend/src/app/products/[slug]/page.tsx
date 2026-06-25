@@ -1,15 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BlogArticleBody } from "@/components/blog/BlogArticleBody";
-import { MediaImage } from "@/components/ui/MediaImage";
 import { notFound } from "next/navigation";
 import { ProductCard } from "@/components/product/ProductCard";
-import { ProductAddToCart } from "@/components/product/ProductAddToCart";
+import { ProductDetailInteractive } from "@/components/product/ProductDetailInteractive";
+import { ProductPageFrame } from "@/components/product/ProductPageFrame";
+import { ProductPurchaseSection } from "@/components/product/ProductPurchaseSection";
+import { ProductStockBadgeLive } from "@/components/product/ProductStockBadgeLive";
 import { ProductComments } from "@/components/product/ProductComments";
+import { SuperuserInstanceActions } from "@/components/manage/SuperuserInstanceActions";
+import { ProductImageGallery } from "@/components/product/ProductImageGallery";
+import { ProductSidebarBoxes } from "@/components/product/ProductSidebarBoxes";
 import { fa } from "@/lib/i18n/fa";
 import { routes } from "@/lib/constants/routes";
 import { formatPrice } from "@/lib/utils/formatPrice";
-import { fetchProduct, fetchRelatedProducts } from "@/lib/api/products";
+import {
+  activeWeightOptions,
+  isProductOnSale,
+  isWeightProduct,
+} from "@/lib/utils/productUnits";
+import { getProductBySlug, getRelatedProducts } from "@/lib/api/server-cache";
 import { ApiError } from "@/lib/api/client";
 import { buildPageMetadata, truncateDescription } from "@/lib/seo/metadata";
 import { JsonLd } from "@/lib/seo/JsonLd";
@@ -17,13 +27,13 @@ import { breadcrumbSchema, productSchema } from "@/lib/seo/schemas";
 
 type Props = { params: Promise<{ slug: string }> };
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
 
   try {
-    const product = await fetchProduct(slug);
+    const product = await getProductBySlug(slug);
     const mainImage =
       product.images.find((i) => i.is_main)?.url ?? product.images[0]?.url ?? product.main_image;
 
@@ -42,36 +52,103 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         index: false,
       });
     }
+    if (err instanceof ApiError && (err.status === 408 || err.status === 0)) {
+      return buildPageMetadata({
+        title: fa.nav.shop,
+        description: "فروشگاه آنلاین شیرینی و کیک خانگی — شیرینی‌خانه",
+        path: routes.product(slug),
+      });
+    }
     throw err;
   }
+}
+
+function ProductPriceBlock({
+  product,
+  onSale,
+}: {
+  product: Awaited<ReturnType<typeof getProductBySlug>>;
+  onSale: boolean;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 pt-2">
+      {onSale ? (
+        <>
+          <span className="text-muted-foreground line-through">
+            {formatPrice(product.price)}
+          </span>
+          <span className="text-2xl font-bold text-primary">
+            {formatPrice(product.discounted_price!)}
+          </span>
+        </>
+      ) : (
+        <span className="text-2xl font-bold text-primary">{formatPrice(product.price)}</span>
+      )}
+    </div>
+  );
+}
+
+function ProductMetaLines({ product }: { product: Awaited<ReturnType<typeof getProductBySlug>> }) {
+  return (
+    <>
+      {isWeightProduct(product) && activeWeightOptions(product).length > 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {fa.product.weightOptionsAvailable}:{" "}
+          {activeWeightOptions(product)
+            .map((option) => option.display_label)
+            .join("، ")}
+        </p>
+      ) : null}
+      {!isWeightProduct(product) && product.pieces_per_package ? (
+        <p className="text-sm text-muted-foreground">
+          {fa.product.piecesPerPackage}:{" "}
+          {product.pieces_per_package.toLocaleString("fa-IR")} عدد
+        </p>
+      ) : null}
+    </>
+  );
 }
 
 export default async function ProductDetailPage({ params }: Props) {
   const { slug } = await params;
 
   let product;
-  let related: Awaited<ReturnType<typeof fetchRelatedProducts>> = [];
+  let related: Awaited<ReturnType<typeof getRelatedProducts>> = [];
   try {
-    product = await fetchProduct(slug);
+    product = await getProductBySlug(slug);
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) {
       notFound();
     }
+    if (err instanceof ApiError && (err.status === 408 || err.status === 0)) {
+      return (
+        <div className="mx-auto max-w-lg px-4 py-16 text-center">
+          <h1 className="text-xl font-bold">سرور API در دسترس نیست</h1>
+          <p className="mt-3 text-sm leading-7 text-muted-foreground">
+            اتصال به Django برقرار نشد یا زمان پاسخ‌دهی تمام شد. مطمئن شوید API روی پورت ۸۰۰۰
+            اجرا است (<code className="text-xs">scripts\django.cmd runserver 8000</code>) و صفحه را
+            دوباره بارگذاری کنید.
+          </p>
+          <Link
+            href={routes.products}
+            className="mt-6 inline-block rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground"
+          >
+            بازگشت به فروشگاه
+          </Link>
+        </div>
+      );
+    }
     throw err;
   }
+
   try {
-    related = await fetchRelatedProducts(slug);
+    related = await getRelatedProducts(slug);
   } catch {
     related = [];
   }
 
-  const mainImage =
-    product.images.find((i) => i.is_main)?.url ?? product.images[0]?.url ?? product.main_image;
-  const mainImageAlt =
-    product.images.find((i) => i.is_main)?.alt_text ??
-    product.images[0]?.alt_text ??
-    product.title;
-  const outOfStock = product.stock <= 0;
+  const onSale = isProductOnSale(product);
+  const detailedDescription = (product.detailed_description ?? "").trim();
 
   return (
     <>
@@ -85,93 +162,109 @@ export default async function ProductDetailPage({ params }: Props) {
           ]),
         ]}
       />
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <nav className="mb-6 truncate text-sm text-muted-foreground">
-        <Link href={routes.home} className="hover:text-primary">خانه</Link>
-        {" / "}
-        <Link href={routes.products} className="hover:text-primary">فروشگاه</Link>
-        {" / "}
-        <span className="text-foreground">{product.title}</span>
-      </nav>
 
-      <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
-        {/* Image first on phone/tablet */}
-        <div className="order-1 lg:order-3 lg:col-span-4">
-          <div className="relative aspect-square overflow-hidden rounded-xl bg-muted">
-            {mainImage ? (
-              <MediaImage src={mainImage} alt={mainImageAlt} fill className="object-cover" priority sizes="(max-width: 1024px) 100vw, 33vw" />
-            ) : (
-              <div className="flex h-full items-center justify-center text-muted-foreground">
-                بدون تصویر
+      <div className="py-8">
+        <ProductPageFrame size="hero" as="div" className="mb-6">
+          <nav className="truncate text-sm text-muted-foreground">
+            <Link href={routes.home} className="hover:text-primary">خانه</Link>
+            {" / "}
+            <Link href={routes.products} className="hover:text-primary">فروشگاه</Link>
+            {" / "}
+            <span className="text-foreground">{product.title}</span>
+          </nav>
+        </ProductPageFrame>
+
+        <ProductPageFrame size="hero" as="div" className="mb-8">
+          <SuperuserInstanceActions entity="product" slug={slug} title={product.title} />
+        </ProductPageFrame>
+
+        {/* 1 — Hero: image, short info, purchase */}
+        <ProductPageFrame size="hero" className="pb-10">
+          <div className="grid gap-8 lg:grid-cols-12">
+            <div className="space-y-6 lg:col-span-9">
+              <ProductDetailInteractive product={product}>
+                <div className="rounded-xl border border-border p-4 sm:p-6">
+                  <div className="flex items-start gap-3 lg:hidden">
+                    <div className="min-w-0 flex-1">
+                      <ProductImageGallery
+                        images={product.images}
+                        fallbackUrl={product.main_image}
+                        title={product.title}
+                      />
+                    </div>
+                    <ProductSidebarBoxes compact className="w-[7.25rem] shrink-0 sm:w-[8.5rem]" />
+                  </div>
+
+                  <div className="mt-4 space-y-4 lg:hidden">
+                    <h1 className="text-xl font-bold sm:text-2xl">{product.title}</h1>
+                    <ProductStockBadgeLive />
+                    <div className="text-sm text-muted-foreground [&_.blog-prose]:text-sm [&_.blog-prose]:leading-7">
+                      <BlogArticleBody body={product.description} />
+                    </div>
+                    <ProductPriceBlock product={product} onSale={onSale} />
+                    <ProductMetaLines product={product} />
+                  </div>
+
+                  <div className="hidden gap-8 lg:grid lg:grid-cols-2">
+                    <ProductImageGallery
+                      images={product.images}
+                      fallbackUrl={product.main_image}
+                      title={product.title}
+                    />
+                    <div className="space-y-4">
+                      <h1 className="text-xl font-bold sm:text-2xl">{product.title}</h1>
+                      <ProductStockBadgeLive />
+                      <div className="text-sm text-muted-foreground [&_.blog-prose]:text-sm [&_.blog-prose]:leading-7">
+                        <BlogArticleBody body={product.description} />
+                      </div>
+                      <ProductPriceBlock product={product} onSale={onSale} />
+                      <ProductMetaLines product={product} />
+                    </div>
+                  </div>
+                </div>
+
+                <ProductPurchaseSection />
+              </ProductDetailInteractive>
+            </div>
+
+            <aside className="hidden lg:col-span-3 lg:block">
+              <div className="lg:sticky lg:top-24">
+                <ProductSidebarBoxes />
               </div>
-            )}
+            </aside>
           </div>
-        </div>
+        </ProductPageFrame>
 
-        <div className="order-2 space-y-4 lg:order-2 lg:col-span-5">
-          <h1 className="text-xl font-bold sm:text-2xl">{product.title}</h1>
-          {!outOfStock && (
-            <span className="inline-block rounded bg-accent/15 px-2 py-0.5 text-xs text-accent">
-              {fa.product.inStock}
-            </span>
-          )}
-          <p className="text-muted-foreground">{product.description.slice(0, 200)}…</p>
-          <div className="flex flex-wrap items-center gap-3">
-            {product.is_on_sale && product.discounted_price != null && (
-              <span className="text-muted-foreground line-through">
-                {formatPrice(product.price)}
-              </span>
-            )}
-            <span className="text-2xl font-bold text-primary">
-              {formatPrice(product.final_price)}
-            </span>
-          </div>
-          {outOfStock && <p className="text-sale">{fa.product.outOfStock}</p>}
+        {/* 2 — Additional description */}
+        {detailedDescription ? (
+          <ProductPageFrame size="detail" className="border-t border-border/60 py-10">
+            <h2 className="mb-4 text-xl font-bold">{fa.product.additionalInfo}</h2>
+            <div className="rounded-xl border border-border p-4 sm:p-6">
+              <BlogArticleBody body={detailedDescription} />
+            </div>
+          </ProductPageFrame>
+        ) : null}
 
-          {/* Sticky CTA on mobile */}
-          <ProductAddToCart
-            product={product}
-            className="touch-target w-full rounded-lg bg-primary py-3 text-sm font-medium text-primary-foreground disabled:opacity-50 lg:hidden"
+        {/* 3 — Related products (full frame width → 4 in one row on desktop) */}
+        {related.length > 0 ? (
+          <ProductPageFrame size="related" className="border-t border-border/60 py-10">
+            <h2 className="mb-6 text-xl font-bold">{fa.product.related}</h2>
+            <div className="grid grid-cols-2 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-4">
+              {related.map((p) => (
+                <ProductCard key={p.id} product={p} />
+              ))}
+            </div>
+          </ProductPageFrame>
+        ) : null}
+
+        {/* 4 — Comments */}
+        <ProductPageFrame size="comments" className="border-t border-border/60 py-10">
+          <ProductComments
+            slug={slug}
+            productTitle={product.title}
+            comments={product.comments}
           />
-        </div>
-
-        <aside className="order-3 lg:order-1 lg:col-span-3">
-          <div className="rounded-xl border border-border bg-muted/40 p-4 text-sm lg:sticky lg:top-24">
-            <p className="font-medium">ضمانت کیفیت</p>
-            <ul className="mt-3 space-y-2 text-muted-foreground">
-              <li>• ۷ روز ضمانت بازگشت</li>
-              <li>• ارسال سریع در تهران</li>
-              <li>• پیگیری سفارش آنلاین</li>
-            </ul>
-            <ProductAddToCart
-              product={product}
-              className="touch-target mt-4 hidden w-full rounded-lg bg-primary py-3 text-sm font-medium text-primary-foreground disabled:opacity-50 lg:block"
-            />
-          </div>
-        </aside>
-      </div>
-
-      {product.detailed_description.trim() && (
-        <section className="mt-12">
-          <h2 className="mb-4 text-xl font-bold">{fa.product.additionalInfo}</h2>
-          <div className="rounded-xl border border-border p-4 sm:p-6">
-            <BlogArticleBody body={product.detailed_description} />
-          </div>
-        </section>
-      )}
-
-      {related.length > 0 && (
-        <section className="mt-12">
-          <h2 className="mb-6 text-xl font-bold">{fa.product.related}</h2>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            {related.map((p) => (
-              <ProductCard key={p.id} product={p} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      <ProductComments slug={slug} comments={product.comments} />
+        </ProductPageFrame>
       </div>
     </>
   );

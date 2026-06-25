@@ -21,7 +21,9 @@ function buildCategoryTree(categories: Category[]) {
     childrenByParent.set(cat.parent, list);
   }
   for (const list of childrenByParent.values()) {
-    list.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, "fa"));
+    list.sort(
+      (a, b) => a.order - b.order || a.name.localeCompare(b.name, "fa"),
+    );
   }
 
   return topLevel.map((parent) => ({
@@ -35,10 +37,12 @@ export function ProductCategorySidebar({ categories, activeSlug }: Props) {
 
   return (
     <nav
-      className="rounded-xl border border-border bg-background p-4 shadow-sm lg:sticky lg:top-28"
+      className="rounded-xl border border-border bg-background p-4 shadow-sm xl:sticky xl:top-28"
       aria-label={fa.shop.categoryFilter}
     >
-      <h2 className="mb-3 text-sm font-bold text-foreground">{fa.shop.categoryFilter}</h2>
+      <h2 className="mb-3 text-sm font-bold text-foreground">
+        {fa.shop.categoryFilter}
+      </h2>
       <ul className="space-y-1 text-sm">
         <li>
           <Link

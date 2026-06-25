@@ -82,6 +82,10 @@ class Category(models.Model):
 
 
 class Product(models.Model):
+    class UnitType(models.TextChoices):
+        PIECE = "piece", _("تعداد (عدد)")
+        WEIGHT = "weight", _("وزن (کیلوگرم / گرم)")
+
     category = models.ForeignKey(
         Category,
         verbose_name=_("دسته‌بندی"),
@@ -98,9 +102,33 @@ class Product(models.Model):
         help_text=_("متن آزاد برای جزئیات بیشتر محصول — در صفحه محصول نمایش داده می‌شود."),
     )
 
-    price = models.PositiveIntegerField(_("قیمت (تومان)"))
-    discounted_price = models.PositiveIntegerField(_("قیمت با تخفیف (تومان)"), null=True, blank=True)
-    stock = models.PositiveIntegerField(_("موجودی"), default=0)
+    unit_type = models.CharField(
+        _("واحد فروش"),
+        max_length=10,
+        choices=UnitType.choices,
+        default=UnitType.PIECE,
+    )
+    pieces_per_package = models.PositiveIntegerField(
+        _("تعداد داخل بسته"),
+        null=True,
+        blank=True,
+        help_text=_("برای محصولات عددی — مثلاً ۱۲ عدد در هر بسته."),
+    )
+    price = models.PositiveIntegerField(
+        _("قیمت (تومان)"),
+        help_text=_("برای محصولات وزنی: قیمت هر کیلوگرم."),
+    )
+    discounted_price = models.PositiveIntegerField(
+        _("قیمت با تخفیف (تومان)"),
+        null=True,
+        blank=True,
+        help_text=_("برای محصولات وزنی: قیمت هر کیلوگرم."),
+    )
+    stock = models.PositiveIntegerField(
+        _("موجودی"),
+        default=0,
+        help_text=_("برای محصولات وزنی: موجودی به کیلوگرم (۰.۲۵، ۰.۵، ۱، …)."),
+    )
 
     is_active = models.BooleanField(_("فعال"), default=True)
     created_at = models.DateTimeField(_("تاریخ ایجاد"), auto_now_add=True)
@@ -118,11 +146,27 @@ class Product(models.Model):
 
     @property
     def final_price(self) -> int:
-        return self.discounted_price if self.discounted_price else self.price
+        if self.discounted_price is not None and self.discounted_price < self.price:
+            return self.discounted_price
+        return self.price
 
     @property
     def is_on_sale(self) -> bool:
         return self.discounted_price is not None and self.discounted_price < self.price
+
+    @property
+    def is_weight_based(self) -> bool:
+        return self.unit_type == self.UnitType.WEIGHT
+
+    def line_total_for_quantity(self, quantity: int) -> int:
+        from app_product.units import line_total_for_product
+
+        return line_total_for_product(self, quantity)
+
+    def save(self, *args, **kwargs):
+        if self.discounted_price is not None and self.discounted_price <= 0:
+            self.discounted_price = None
+        super().save(*args, **kwargs)
 
     def clean(self):
         super().clean()
@@ -130,10 +174,42 @@ class Product(models.Model):
             raise ValidationError(
                 {"discounted_price": _("قیمت با تخفیف باید کمتر از قیمت اصلی باشد.")}
             )
+        if self.is_weight_based and self.stock > 0 and self.stock % 250 != 0:
+            raise ValidationError(
+                {"stock": _("موجودی وزنی باید مضربی از ۰.۲۵ کیلو باشد.")}
+            )
 
     def save(self, *args, **kwargs):
         self.full_clean()
         super().save(*args, **kwargs)
+
+
+class ProductWeightOption(models.Model):
+    """Per-product choices for pieces-per-kilo (e.g. 6 vs 10 slices in 1 kg)."""
+
+    product = models.ForeignKey(
+        Product,
+        verbose_name=_("محصول"),
+        on_delete=models.CASCADE,
+        related_name="weight_options",
+    )
+    quantity = models.PositiveIntegerField(
+        _("تعداد در ۱ کیلو"),
+        help_text=_("مثلاً ۶ یعنی «۶ قطعه در ۱ کیلو»."),
+    )
+    display_order = models.PositiveIntegerField(_("ترتیب نمایش"), default=0)
+    is_active = models.BooleanField(_("فعال"), default=True)
+
+    class Meta:
+        verbose_name = _("گزینه وزنی محصول")
+        verbose_name_plural = _("گزینه‌های وزنی محصول")
+        ordering = ["display_order", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.product.title} — {self.display_label()}"
+
+    def display_label(self) -> str:
+        return f"{self.quantity} قطعه در 1 کیلو"
 
 
 class ProductImage(models.Model):

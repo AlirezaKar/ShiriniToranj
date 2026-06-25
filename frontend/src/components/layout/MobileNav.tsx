@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { fa } from "@/lib/i18n/fa";
 import { routes } from "@/lib/constants/routes";
+import { SuperuserNavLink } from "@/components/layout/SuperuserNavLink";
 import type { Category } from "@/types/api";
 
 type NavLink = { href: string; label: string };
@@ -16,6 +17,7 @@ type Props = {
 
 export function MobileNav({ navLinks, categories }: Props) {
   const [open, setOpen] = useState(false);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
   const pathname = usePathname();
   const topLevelCategories = useMemo(
     () => categories.filter((category) => category.parent == null),
@@ -24,6 +26,7 @@ export function MobileNav({ navLinks, categories }: Props) {
 
   useEffect(() => {
     setOpen(false);
+    setCategoriesOpen(false);
   }, [pathname]);
 
   useEffect(() => {
@@ -77,7 +80,6 @@ export function MobileNav({ navLinks, categories }: Props) {
                 {navLinks.map(({ href, label }) => {
                   const active =
                     href === routes.home ? pathname === routes.home : pathname.startsWith(href);
-                  const isShop = href === routes.products;
 
                   return (
                     <li key={href}>
@@ -89,42 +91,55 @@ export function MobileNav({ navLinks, categories }: Props) {
                       >
                         {label}
                       </Link>
-
-                      {isShop ? (
-                        <div className="mt-1 border-s-2 border-border ps-3 pb-1">
-                          <p className="px-3 py-1.5 text-xs font-semibold text-muted-foreground">
-                            {fa.header.categories}
-                          </p>
-                          {topLevelCategories.length === 0 ? (
-                            <p className="px-3 py-1 text-xs text-muted-foreground">
-                              دسته‌بندی‌ای وجود ندارد.
-                            </p>
-                          ) : (
-                            <ul className="space-y-0.5">
-                              {topLevelCategories.map((category) => (
-                                <li key={category.id}>
-                                  <Link
-                                    href={`${routes.products}?category=${category.slug}`}
-                                    className="block rounded-lg px-3 py-2 text-sm hover:bg-muted"
-                                  >
-                                    {category.name}
-                                  </Link>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                          <Link
-                            href={routes.products}
-                            className="mt-1 block px-3 py-2 text-xs text-primary hover:underline"
-                          >
-                            {fa.common.viewAll} →
-                          </Link>
-                        </div>
-                      ) : null}
                     </li>
                   );
                 })}
+                <SuperuserNavLink variant="mobile" />
               </ul>
+            </div>
+
+            <div className="shrink-0 border-t border-border px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <button
+                type="button"
+                onClick={() => setCategoriesOpen((value) => !value)}
+                className="flex w-full items-center justify-between rounded-lg bg-header-nav px-3 py-2.5 text-sm font-medium text-primary-foreground hover:bg-header-nav/90"
+                aria-expanded={categoriesOpen}
+              >
+                <span className="flex items-center gap-2">
+                  <CategoriesIcon />
+                  {fa.header.categories}
+                </span>
+                <ChevronIcon open={categoriesOpen} />
+              </button>
+
+              {categoriesOpen ? (
+                <div className="mt-2 max-h-[min(40dvh,16rem)] overflow-y-auto rounded-lg border border-border bg-muted/30 p-2">
+                  {topLevelCategories.length === 0 ? (
+                    <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                      دسته‌بندی‌ای وجود ندارد.
+                    </p>
+                  ) : (
+                    <ul className="space-y-0.5">
+                      {topLevelCategories.map((category) => (
+                        <li key={category.id}>
+                          <Link
+                            href={`${routes.products}?category=${category.slug}`}
+                            className="block rounded-lg px-3 py-2 text-sm hover:bg-background"
+                          >
+                            {category.name}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <Link
+                    href={routes.products}
+                    className="mt-2 block px-3 py-2 text-xs text-primary hover:underline"
+                  >
+                    {fa.common.viewAll} →
+                  </Link>
+                </div>
+              ) : null}
             </div>
           </aside>
         </>
@@ -137,6 +152,31 @@ function MenuIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
       <path d="M4 6h16M4 12h16M4 18h16" />
+    </svg>
+  );
+}
+
+function CategoriesIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <path d="M4 6h16M4 12h16M4 18h16" />
+    </svg>
+  );
+}
+
+function ChevronIcon({ open }: { open: boolean }) {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      className={`shrink-0 transition ${open ? "rotate-180" : ""}`}
+      aria-hidden
+    >
+      <path d="m6 9 6 6 6-6" />
     </svg>
   );
 }

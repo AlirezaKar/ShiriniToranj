@@ -1,8 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type TouchEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type TouchEvent,
+} from "react";
 
-const GAP_PX = 24;
+const DEFAULT_GAP_PX = 16;
 const SWIPE_THRESHOLD_PX = 48;
 
 type Options = {
@@ -29,8 +35,12 @@ export function useHorizontalCarousel({ itemCount, cardSelector }: Options) {
     if (!track || cards.length === 0 || itemCount === 0) return;
 
     const cardWidth = cards[0].offsetWidth;
-    const step = cardWidth + GAP_PX;
-    const visible = Math.max(1, Math.floor((track.clientWidth + GAP_PX) / step));
+    const gapPx =
+      Number.parseFloat(
+        getComputedStyle(track).columnGap || getComputedStyle(track).gap,
+      ) || DEFAULT_GAP_PX;
+    const step = cardWidth + gapPx;
+    const visible = Math.max(1, Math.floor((track.clientWidth + gapPx) / step));
     visibleRef.current = visible;
     const pages = Math.max(1, Math.ceil(itemCount / visible));
     setPageCount(pages);

@@ -1,4 +1,4 @@
-from django.db.models import Count, Exists, OuterRef, Prefetch, Q, Sum, Value
+from django.db.models import Count, Exists, OuterRef, Prefetch, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.db import transaction
 from django.shortcuts import redirect
@@ -33,6 +33,14 @@ from app_content.serializers import (
     TutorialSerializer,
 )
 from config.utils.frontend import build_frontend_url, origin_from_request, store_payment_return_origin
+from config.cache_utils import (
+    BLOG_LIST_TTL,
+    _list_query_params,
+    api_response_cache_enabled,
+    blog_list_cache_key,
+    get_cached_list_response,
+    set_cached_list_response,
+)
 
 APPROVED_BLOG_REPLIES = BlogComment.objects.filter(is_approved=True).select_related("user").order_by("created_at")
 
@@ -54,6 +62,17 @@ class BlogPostListView(ListAPIView):
             .annotate(comment_count=Count("comments", filter=Q(comments__is_approved=True)))
             .order_by("-published_at")
         )
+
+    def list(self, request, *args, **kwargs):
+        if not api_response_cache_enabled():
+            return super().list(request, *args, **kwargs)
+        key = blog_list_cache_key(_list_query_params(request))
+        cached = get_cached_list_response(request, key)
+        if cached is not None:
+            return Response(cached)
+        response = super().list(request, *args, **kwargs)
+        set_cached_list_response(key, response.data, BLOG_LIST_TTL)
+        return response
 
 
 class BlogPostDetailView(RetrieveAPIView):
@@ -113,17 +132,20 @@ class BlogCommentCreateView(APIView):
         )
 
 
-def published_courses_queryset(user=None):
+def published_courses_queryset(user=None, *, include_episodes: bool = False):
+    first_episode = CourseEpisode.objects.filter(course=OuterRef("pk")).order_by("order", "id")
     qs = (
         Course.objects.filter(is_published=True)
         .annotate(
             episode_count=Count("episodes"),
             total_duration_minutes=Coalesce(Sum("episodes__duration_minutes"), Value(0)),
-        )
-        .prefetch_related(
-            Prefetch("episodes", queryset=CourseEpisode.objects.order_by("order", "id"))
+            first_episode_slug=Subquery(first_episode.values("slug")[:1]),
         )
     )
+    if include_episodes:
+        qs = qs.prefetch_related(
+            Prefetch("episodes", queryset=CourseEpisode.objects.order_by("order", "id"))
+        )
     if user and user.is_authenticated:
         qs = qs.annotate(
             _user_enrolled=Exists(
@@ -138,7 +160,7 @@ class CourseListView(ListAPIView):
     pagination_class = StandardPagination
 
     def get_queryset(self):
-        return published_courses_queryset(self.request.user)
+        return published_courses_queryset(self.request.user, include_episodes=False)
 
 
 class CourseDetailView(RetrieveAPIView):
@@ -146,7 +168,7 @@ class CourseDetailView(RetrieveAPIView):
     lookup_field = "slug"
 
     def get_queryset(self):
-        return published_courses_queryset(self.request.user)
+        return published_courses_queryset(self.request.user, include_episodes=True)
 
 
 class CourseEnrollView(APIView):

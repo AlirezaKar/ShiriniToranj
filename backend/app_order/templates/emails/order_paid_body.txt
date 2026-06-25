@@ -1,0 +1,30 @@
+{{ customer_name }} عزیز،
+
+پرداخت شما با موفقیت انجام شد. از خرید شما سپاسگزاریم!
+
+شماره سفارش: {{ order_id }}
+مبلغ پرداخت‌شده: {{ order_total }} تومان
+{% if payment_ref %}کد پیگیری پرداخت: {{ payment_ref }}
+{% endif %}
+
+اقلام سفارش:
+{% for item in items %}- {{ item.title }} — {{ item.quantity_label }} — {{ item.line_total }} تومان
+{% endfor %}
+
+آدرس ارسال:
+{{ address.receiver_name }} — {{ address.receiver_phone }}
+{{ address.province }}، {{ address.city }}
+{{ address.postal_address }}
+کد پستی: {{ address.postal_code }}
+
+اطلاعات ارسال و پشتیبانی:
+تلفن: {{ shop_support_phone }}
+ایمیل: {{ shop_support_email }}
+آدرس فروشگاه: {{ shop_support_address }}
+ساعات پاسخگویی: {{ shop_support_hours }}
+{{ shop_support_response }}
+
+برای پیگیری سفارش:
+{{ orders_url }}
+
+{{ shop_name }}

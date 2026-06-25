@@ -18,11 +18,19 @@ const remotePatterns = [
   mediaPattern(apiHost.hostname, port),
   mediaPattern("127.0.0.1", port),
   mediaPattern("localhost", port),
+  // Dev: media may be served directly from Django when API_URL_INTERNAL is set
+  mediaPattern("127.0.0.1", "8000"),
+  mediaPattern("localhost", "8000"),
 ];
 
 const nextConfig: NextConfig = {
+  compress: true,
+  poweredByHeader: false,
   images: {
     remotePatterns,
+  },
+  experimental: {
+    optimizePackageImports: ["lucide-react", "@tinymce/tinymce-react"],
   },
 };
 

@@ -15,7 +15,7 @@ export function SupportWidget() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="touch-target fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] end-[calc(1rem+env(safe-area-inset-right,0px))] z-50 flex h-12 w-12 items-center justify-center rounded-full bg-[#4a9fd4] text-white shadow-lg transition hover:scale-105 hover:bg-[#3d8fc4] sm:h-14 sm:w-14 lg:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))]"
+          className="touch-target fixed bottom-[calc(5.25rem+var(--product-sticky-stack,0px)+env(safe-area-inset-bottom,0px))] right-[calc(1rem+env(safe-area-inset-right,0px))] z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[#4a9fd4] text-white shadow-lg transition-[bottom] duration-200 hover:scale-105 hover:bg-[#3d8fc4] sm:h-14 sm:w-14 lg:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))]"
           aria-label="پشتیبانی آنلاین"
         >
           <ChatIcon />

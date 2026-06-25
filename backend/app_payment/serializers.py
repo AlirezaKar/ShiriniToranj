@@ -5,20 +5,11 @@ from app_payment.models import Wallet, WalletTransaction
 
 
 class WalletSerializer(serializers.ModelSerializer):
-    pending_top_up = serializers.SerializerMethodField()
+    pending_top_up = serializers.IntegerField(read_only=True, default=0)
 
     class Meta:
         model = Wallet
         fields = ("balance", "pending_top_up", "updated_at")
-
-    def get_pending_top_up(self, obj: Wallet) -> int:
-        total = (
-            obj.transactions.filter(
-                tx_type=WalletTransaction.TxType.TOP_UP,
-                status=WalletTransaction.Status.PENDING,
-            ).aggregate(total=Sum("amount"))["total"]
-        )
-        return total or 0
 
 
 class WalletTransactionSerializer(serializers.ModelSerializer):

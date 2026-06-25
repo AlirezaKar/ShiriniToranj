@@ -3,8 +3,10 @@ import { apiFetchAuth } from "@/lib/api/client";
 import type { AddressInput } from "@/lib/api/addresses";
 
 type CheckoutPayload = {
+  email: string;
   address_id?: number;
   address?: AddressInput;
+  customer_notes?: string;
 };
 
 type CheckoutResponse = {

@@ -10,16 +10,32 @@ import { routes } from "@/lib/constants/routes";
 import { formatBlogDateFull } from "@/lib/utils/formatBlogDate";
 import type { ThreadComment } from "@/types/api";
 
+export type CommentContext = "product" | "blog" | "course";
+
 type Props = {
   comments: ThreadComment[];
   submitEndpoint: string;
   showRating?: boolean;
   title?: string;
   pendingHint?: string;
+  context: CommentContext;
+  entityTitle: string;
 };
 
 function countComments(items: ThreadComment[]): number {
   return items.reduce((sum, item) => sum + 1 + countComments(item.replies ?? []), 0);
+}
+
+function noCommentsMessage(context: CommentContext): string {
+  if (context === "product") return fa.comments.noCommentsForProduct;
+  if (context === "blog") return fa.comments.noCommentsForBlog;
+  return fa.comments.noCommentsForCourse;
+}
+
+function beFirstMessage(context: CommentContext, title: string): string {
+  if (context === "product") return fa.comments.beFirstProduct(title);
+  if (context === "blog") return fa.comments.beFirstBlog(title);
+  return fa.comments.beFirstCourse(title);
 }
 
 export function CommentSection({
@@ -28,38 +44,81 @@ export function CommentSection({
   showRating = false,
   title = fa.comments.title,
   pendingHint = fa.comments.pendingApproval,
+  context,
+  entityTitle,
 }: Props) {
+  const { user, token } = useAuth();
   const total = useMemo(() => countComments(comments), [comments]);
+  const isLoggedIn = Boolean(user && token);
 
   return (
-    <section className="mt-12 border-t border-border pt-10">
-      <h2 className="mb-6 text-xl font-bold">
+    <section className="mt-12">
+      <h2 className="mb-4 text-xl font-bold">
         {title} ({total})
       </h2>
 
-      <CommentForm
-        submitEndpoint={submitEndpoint}
-        showRating={showRating}
-        pendingHint={pendingHint}
-      />
+      <div className="rounded-xl border border-border bg-background p-4 sm:p-6">
+        {!isLoggedIn && (
+          <p className="mb-5 text-sm text-muted-foreground">
+            {fa.comments.loginToComment}{" "}
+            <Link href={routes.login} className="text-primary hover:underline">
+              {fa.header.loginRegister}
+            </Link>
+          </p>
+        )}
 
-      {comments.length === 0 ? (
-        <p className="mt-6 text-sm text-muted-foreground">{fa.comments.noComments}</p>
-      ) : (
-        <ul className="mt-8 space-y-6">
-          {comments.map((comment) => (
-            <CommentItem
-              key={comment.id}
-              comment={comment}
-              submitEndpoint={submitEndpoint}
-              showRating={showRating}
-              pendingHint={pendingHint}
-              depth={0}
-            />
-          ))}
-        </ul>
-      )}
+        <CommentFormIntro
+          context={context}
+          entityTitle={entityTitle}
+          hasComments={comments.length > 0}
+        />
+
+        {isLoggedIn ? (
+          <CommentForm
+            submitEndpoint={submitEndpoint}
+            showRating={showRating}
+            pendingHint={pendingHint}
+          />
+        ) : null}
+
+        {comments.length > 0 ? (
+          <>
+            {isLoggedIn && <hr className="my-8 border-border" />}
+            <ul className="space-y-6">
+              {comments.map((comment) => (
+                <CommentItem
+                  key={comment.id}
+                  comment={comment}
+                  submitEndpoint={submitEndpoint}
+                  showRating={showRating}
+                  pendingHint={pendingHint}
+                  context={context}
+                  entityTitle={entityTitle}
+                  depth={0}
+                />
+              ))}
+            </ul>
+          </>
+        ) : null}
+      </div>
     </section>
+  );
+}
+
+function CommentFormIntro({
+  context,
+  entityTitle,
+  hasComments,
+}: {
+  context: CommentContext;
+  entityTitle: string;
+  hasComments: boolean;
+}) {
+  return (
+    <div className="mb-5 space-y-2 text-sm leading-7 text-muted-foreground">
+      {!hasComments && <p>{noCommentsMessage(context)}</p>}
+      <p>{beFirstMessage(context, entityTitle)}</p>
+    </div>
   );
 }
 
@@ -68,21 +127,23 @@ function CommentItem({
   submitEndpoint,
   showRating,
   pendingHint,
+  context,
+  entityTitle,
   depth,
 }: {
   comment: ThreadComment;
   submitEndpoint: string;
   showRating: boolean;
   pendingHint: string;
+  context: CommentContext;
+  entityTitle: string;
   depth: number;
 }) {
   const [replyOpen, setReplyOpen] = useState(false);
 
   return (
     <li
-      className={`rounded-xl border border-border bg-muted/30 p-4 sm:p-5 ${
-        depth > 0 ? "ms-4 border-s-2 border-s-primary/30 sm:ms-8" : ""
-      }`}
+      className={`${depth > 0 ? "ms-4 border-s-2 border-s-primary/20 ps-4 sm:ms-8" : ""}`}
     >
       <CommentHeader comment={comment} showRating={showRating} />
       <p className="mt-3 text-sm leading-7 text-foreground/90">{comment.text}</p>
@@ -116,6 +177,8 @@ function CommentItem({
               submitEndpoint={submitEndpoint}
               showRating={showRating}
               pendingHint={pendingHint}
+              context={context}
+              entityTitle={entityTitle}
               depth={depth + 1}
             />
           ))}
@@ -188,6 +251,7 @@ function CommentForm({
   const [message, setMessage] = useState("");
 
   if (!user || !token) {
+    if (!parentId) return null;
     return (
       <p className="text-sm text-muted-foreground">
         {fa.comments.loginToComment}{" "}
@@ -222,10 +286,12 @@ function CommentForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
+    <form onSubmit={handleSubmit} className="space-y-4">
       {showRating && !parentId && (
         <div>
-          <p className="mb-1.5 text-sm font-medium">{fa.comments.rating}</p>
+          <p className="mb-2 text-sm text-foreground">
+            {fa.comments.yourRating}
+          </p>
           <div className="flex gap-1">
             {[1, 2, 3, 4, 5].map((value) => (
               <button
@@ -233,37 +299,46 @@ function CommentForm({
                 type="button"
                 onClick={() => setRating(value)}
                 className={`text-2xl transition ${
-                  value <= rating ? "text-amber-400" : "text-muted-foreground/40"
+                  value <= rating ? "text-amber-400" : "text-muted-foreground/30"
                 }`}
                 aria-label={`${value} از ۵`}
               >
-                ★
+                {value <= rating ? "★" : "☆"}
               </button>
             ))}
           </div>
         </div>
       )}
-      <textarea
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder={placeholder}
-        rows={3}
-        className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-      />
+
+      <div>
+        <label className="mb-2 block text-sm text-foreground">
+          {fa.comments.yourComment}{" "}
+          <span className="text-sale">{fa.comments.requiredMark}</span>
+        </label>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={placeholder}
+          rows={5}
+          required
+          className="w-full resize-y rounded-lg border border-border bg-background px-4 py-3 text-sm leading-7 focus:outline-none focus:ring-2 focus:ring-primary/20"
+        />
+      </div>
+
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"
           disabled={busy || !text.trim()}
-          className="rounded-lg bg-primary px-5 py-2 text-sm text-primary-foreground hover:bg-primary-dark disabled:opacity-50"
+          className="rounded-lg bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary-dark disabled:opacity-50"
         >
           {parentId ? fa.comments.reply : fa.comments.send}
         </button>
-        <span className="text-xs text-muted-foreground">{pendingHint}</span>
         {message && (
           <span className={`text-sm ${message === fa.comments.submitSuccess ? "text-accent" : "text-sale"}`}>
             {message}
           </span>
         )}
+        {!message && <span className="text-xs text-muted-foreground">{pendingHint}</span>}
       </div>
     </form>
   );

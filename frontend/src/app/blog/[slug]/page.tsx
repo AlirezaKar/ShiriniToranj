@@ -5,10 +5,11 @@ import { notFound } from "next/navigation";
 import { BlogArticleBody } from "@/components/blog/BlogArticleBody";
 import { BlogComments } from "@/components/blog/BlogComments";
 import { BlogRelatedPosts } from "@/components/blog/BlogRelatedPosts";
+import { SuperuserInstanceActions } from "@/components/manage/SuperuserInstanceActions";
 import { BlogCard } from "@/components/blog/BlogCard";
 import { fa } from "@/lib/i18n/fa";
 import { routes } from "@/lib/constants/routes";
-import { fetchBlogPost, fetchBlogPosts } from "@/lib/api/blog";
+import { getBlogPostBySlug, getBlogPostsForRelated } from "@/lib/api/server-cache";
 import { ApiError } from "@/lib/api/client";
 import { formatBlogDateFull } from "@/lib/utils/formatBlogDate";
 import { buildPageMetadata, truncateDescription } from "@/lib/seo/metadata";
@@ -17,11 +18,13 @@ import { articleSchema, breadcrumbSchema } from "@/lib/seo/schemas";
 
 type Props = { params: Promise<{ slug: string }> };
 
+export const revalidate = 120;
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
 
   try {
-    const post = await fetchBlogPost(slug);
+    const post = await getBlogPostBySlug(slug);
     return buildPageMetadata({
       title: post.title,
       description: truncateDescription(post.excerpt || post.body.replace(/<[^>]+>/g, " ")),
@@ -49,21 +52,17 @@ export default async function BlogPostPage({ params }: Props) {
   const { slug } = await params;
 
   let post;
-  let related: Awaited<ReturnType<typeof fetchBlogPosts>> = [];
+  let related: Awaited<ReturnType<typeof getBlogPostsForRelated>> = [];
   try {
-    post = await fetchBlogPost(slug);
+    [post, related] = await Promise.all([
+      getBlogPostBySlug(slug),
+      getBlogPostsForRelated(4, slug).catch(() => []),
+    ]);
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) {
       notFound();
     }
     throw err;
-  }
-  try {
-    related = await fetchBlogPosts(4).then((posts) =>
-      posts.filter((p) => p.slug !== slug).slice(0, 3),
-    );
-  } catch {
-    related = [];
   }
 
   const date = formatBlogDateFull(post.published_at);
@@ -113,6 +112,10 @@ export default async function BlogPostPage({ params }: Props) {
           <span className="text-foreground">{post.title}</span>
         </nav>
 
+        <div className="mb-6">
+          <SuperuserInstanceActions entity="blog" slug={slug} title={post.title} />
+        </div>
+
         <div className="grid gap-10 lg:grid-cols-12">
           <div className="lg:col-span-8">
             <header className="mb-8">
@@ -141,7 +144,7 @@ export default async function BlogPostPage({ params }: Props) {
             </header>
 
             <BlogArticleBody body={post.body} />
-            <BlogComments slug={slug} comments={post.comments ?? []} />
+            <BlogComments slug={slug} postTitle={post.title} comments={post.comments ?? []} />
           </div>
 
           <div className="lg:col-span-4">

@@ -4,9 +4,10 @@ import { MediaImage } from "@/components/ui/MediaImage";
 import { notFound } from "next/navigation";
 import { CoursesPromoLink } from "@/components/courses/CoursesPromoLink";
 import { VideoPlayer } from "@/components/courses/VideoPlayer";
+import { SuperuserInstanceActions } from "@/components/manage/SuperuserInstanceActions";
 import { fa } from "@/lib/i18n/fa";
 import { routes } from "@/lib/constants/routes";
-import { fetchTutorial } from "@/lib/api/tutorials";
+import { getTutorialBySlug } from "@/lib/api/server-cache";
 import { ApiError } from "@/lib/api/client";
 import { buildPageMetadata, truncateDescription } from "@/lib/seo/metadata";
 import { JsonLd } from "@/lib/seo/JsonLd";
@@ -14,11 +15,13 @@ import { breadcrumbSchema, tutorialVideoSchema } from "@/lib/seo/schemas";
 
 type Props = { params: Promise<{ slug: string }> };
 
+export const revalidate = 120;
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
 
   try {
-    const clip = await fetchTutorial(slug);
+    const clip = await getTutorialBySlug(slug);
     return buildPageMetadata({
       title: clip.title,
       description: truncateDescription(clip.description),
@@ -43,7 +46,7 @@ export default async function TutorialWatchPage({ params }: Props) {
 
   let clip;
   try {
-    clip = await fetchTutorial(slug);
+    clip = await getTutorialBySlug(slug);
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) notFound();
     throw err;
@@ -86,6 +89,10 @@ export default async function TutorialWatchPage({ params }: Props) {
       </div>
 
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mb-4">
+          <SuperuserInstanceActions entity="tutorial" slug={slug} title={clip.title} />
+        </div>
+
         <p className="mb-4 text-sm text-muted-foreground">
           {clip.duration_minutes} {fa.tutorials.duration}
         </p>

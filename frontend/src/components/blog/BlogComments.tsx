@@ -7,15 +7,18 @@ import type { ThreadComment } from "@/types/api";
 
 type Props = {
   slug: string;
+  postTitle: string;
   comments: ThreadComment[];
 };
 
-export function BlogComments({ slug, comments }: Props) {
+export function BlogComments({ slug, postTitle, comments }: Props) {
   return (
     <CommentSection
       comments={comments}
       submitEndpoint={endpoints.blogComments(slug)}
       title={fa.blog.comments}
+      context="blog"
+      entityTitle={postTitle}
     />
   );
 }

@@ -3,7 +3,11 @@ import { resolveMediaUrl } from "@/lib/utils/mediaUrl";
 import { SITE_NAME, absoluteUrl, getSiteUrl } from "./site";
 
 export function truncateDescription(text: string, max = 160): string {
-  const clean = text.replace(/\s+/g, " ").trim();
+  const clean = text
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!clean) return "";
   if (clean.length <= max) return clean;
   return `${clean.slice(0, max - 1).trimEnd()}…`;
@@ -11,7 +15,7 @@ export function truncateDescription(text: string, max = 160): string {
 
 type PageMetaInput = {
   title: string;
-  description: string;
+  description?: string;
   path: string;
   image?: string | null;
   type?: "website" | "article";
@@ -35,7 +39,7 @@ export function buildPageMetadata(input: PageMetaInput): Metadata {
   } = input;
 
   const canonical = absoluteUrl(path);
-  const desc = truncateDescription(description);
+  const desc = truncateDescription(description ?? "");
   const resolvedImage = resolveMediaUrl(image);
   const ogImage = resolvedImage ?? absoluteUrl("/og-default.svg");
   const fullTitle = `${title} | ${SITE_NAME}`;

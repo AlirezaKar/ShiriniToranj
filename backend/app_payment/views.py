@@ -2,6 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -25,7 +26,24 @@ class WalletDetailView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        wallet = Wallet.get_or_create_for_user(request.user)
+        wallet = (
+            Wallet.objects.filter(user=request.user)
+            .annotate(
+                pending_top_up=Sum(
+                    "transactions__amount",
+                    filter=(
+                        Q(transactions__tx_type=WalletTransaction.TxType.TOP_UP)
+                        & Q(transactions__status=WalletTransaction.Status.PENDING)
+                    ),
+                )
+            )
+            .first()
+        )
+        if not wallet:
+            wallet = Wallet.get_or_create_for_user(request.user)
+            wallet.pending_top_up = 0
+        else:
+            wallet.pending_top_up = wallet.pending_top_up or 0
         return Response(WalletSerializer(wallet).data)
 
 
@@ -200,9 +218,10 @@ class WalletPayOrderView(APIView):
         from app_order.models import Order
 
         try:
-            order = Order.objects.select_for_update().get(
-                pk=order_id,
-                user=request.user,
+            order = (
+                Order.objects.select_for_update()
+                .prefetch_related("items__product")
+                .get(pk=order_id, user=request.user)
             )
         except Order.DoesNotExist:
             return Response({"detail": "سفارش یافت نشد."}, status=status.HTTP_404_NOT_FOUND)
@@ -211,6 +230,14 @@ class WalletPayOrderView(APIView):
             return Response({"detail": "این سفارش قبلاً پرداخت شده است."}, status=status.HTTP_400_BAD_REQUEST)
 
         wallet = Wallet.get_or_create_for_user(request.user)
+
+        for order_item in order.items.all():
+            if order_item.product.stock < order_item.quantity:
+                return Response(
+                    {"detail": f"موجودی «{order_item.product.title}» کافی نیست."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
         try:
             tx = wallet.debit(
                 order.total_price,
@@ -225,9 +252,18 @@ class WalletPayOrderView(APIView):
                 return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
             raise
 
-        order.is_paid = True
-        order.status = Order.Status.PROCESSING
-        order.save(update_fields=["is_paid", "status"])
+        from app_order.fulfillment import InsufficientStockError, complete_paid_order
+
+        try:
+            complete_paid_order(order)
+        except InsufficientStockError as exc:
+            wallet.credit(
+                order.total_price,
+                WalletTransaction.TxType.REFUND,
+                description=f"بازگشت وجه سفارش #{order.id} — موجودی ناکافی",
+                order=order,
+            )
+            return Response({"detail": exc.message}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response(
             {

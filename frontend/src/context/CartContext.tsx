@@ -16,16 +16,24 @@ import {
   clearGuestCart,
   guestCartToMergePayload,
   guestEntriesToCartShape,
+  guestEntryKey,
+  guestLineId,
+  normalizeGuestQuantity,
   readGuestCart,
   writeGuestCart,
   type GuestCartEntry,
 } from "@/lib/cart/guestStorage";
+import { isWeightProduct } from "@/lib/utils/productUnits";
 import type { Cart, ProductListItem } from "@/types/api";
 
 type CartContextValue = {
   cart: Cart;
   loading: boolean;
-  addProduct: (product: ProductListItem, quantity?: number) => Promise<void>;
+  addProduct: (
+    product: ProductListItem,
+    quantity?: number,
+    weightOptionId?: number | null,
+  ) => Promise<void>;
   setQuantity: (itemId: number, quantity: number) => Promise<void>;
   removeItem: (itemId: number) => Promise<void>;
   refreshCart: () => Promise<Cart>;
@@ -105,19 +113,28 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [token, loadGuest]);
 
   const addProduct = useCallback(
-    async (product: ProductListItem, quantity = 1) => {
+    async (product: ProductListItem, quantity = 1, weightOptionId: number | null = null) => {
       if (product.stock <= 0) return;
+      const optionId = isWeightProduct(product) ? weightOptionId : null;
+      if (isWeightProduct(product) && optionId == null) return;
 
       if (!token) {
         const items = readGuestCart();
-        const existing = items.find((item) => item.product_id === product.id);
+        const key = guestEntryKey(product.id, optionId);
+        const existing = items.find(
+          (item) => guestEntryKey(item.product_id, item.weight_option_id) === key,
+        );
         if (existing) {
-          existing.quantity = Math.min(existing.quantity + quantity, product.stock);
+          existing.quantity = normalizeGuestQuantity(
+            product,
+            existing.quantity + quantity,
+          );
           existing.product = product;
         } else {
           items.push({
             product_id: product.id,
-            quantity: Math.min(quantity, product.stock),
+            weight_option_id: optionId,
+            quantity: normalizeGuestQuantity(product, quantity),
             product,
           });
         }
@@ -126,7 +143,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const data = await addCartItem(token, product.id, quantity);
+      const data = await addCartItem(token, product.id, quantity, optionId);
       setCart(data);
     },
     [token],
@@ -137,11 +154,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (quantity < 1) return;
 
       if (!token || itemId < 0) {
-        const productId = -itemId;
         const items = readGuestCart();
-        const entry = items.find((item) => item.product_id === productId);
+        const entry = items.find((item) => guestLineId(item) === itemId);
         if (!entry) return;
-        entry.quantity = Math.min(quantity, entry.product.stock);
+        entry.quantity = normalizeGuestQuantity(entry.product, quantity);
         writeGuestCart(items);
         setCart(guestEntriesToCartShape(items));
         return;
@@ -156,8 +172,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const removeItem = useCallback(
     async (itemId: number) => {
       if (!token || itemId < 0) {
-        const productId = -itemId;
-        const items = readGuestCart().filter((item) => item.product_id !== productId);
+        const items = readGuestCart().filter((item) => guestLineId(item) !== itemId);
         writeGuestCart(items);
         setCart(guestEntriesToCartShape(items));
         return;

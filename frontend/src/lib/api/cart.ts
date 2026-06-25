@@ -10,10 +10,13 @@ export async function addCartItem(
   token: string,
   productId: number,
   quantity = 1,
+  weightOptionId?: number | null,
 ): Promise<Cart> {
+  const payload: Record<string, number> = { product_id: productId, quantity };
+  if (weightOptionId != null) payload.weight_option_id = weightOptionId;
   return apiFetchAuth<Cart>(endpoints.cartItems, token, {
     method: "POST",
-    body: JSON.stringify({ product_id: productId, quantity }),
+    body: JSON.stringify(payload),
   });
 }
 
@@ -36,7 +39,7 @@ export async function removeCartItem(token: string, itemId: number): Promise<Car
 
 export async function mergeGuestCart(
   token: string,
-  items: { product_id: number; quantity: number }[],
+  items: { product_id: number; quantity: number; weight_option_id?: number | null }[],
 ): Promise<Cart> {
   return apiFetchAuth<Cart>(endpoints.cartMerge, token, {
     method: "POST",

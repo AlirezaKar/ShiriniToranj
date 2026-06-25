@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { BlogCard } from "@/components/blog/BlogCard";
 import { fa } from "@/lib/i18n/fa";
 import { routes } from "@/lib/constants/routes";
-import { fetchBlogPosts } from "@/lib/api/blog";
+import { getBlogPostList } from "@/lib/api/server-cache";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+
+export const revalidate = 120;
 
 export const metadata: Metadata = buildPageMetadata({
   title: fa.nav.blog,
@@ -13,7 +15,7 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default async function BlogListPage() {
-  const posts = await fetchBlogPosts(24).catch(() => []);
+  const posts = await getBlogPostList(24).catch(() => []);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">

@@ -15,10 +15,23 @@ export type Category = {
   image: string | null;
 };
 
+export type ProductUnitType = "piece" | "weight";
+
+export type ProductWeightOption = {
+  id: number;
+  quantity: number;
+  display_order: number;
+  display_label: string;
+};
+
 export type ProductListItem = {
   id: number;
   title: string;
   slug: string;
+  unit_type: ProductUnitType;
+  unit_type_label?: string;
+  pieces_per_package: number | null;
+  weight_options: ProductWeightOption[];
   price: number;
   discounted_price: number | null;
   final_price: number;
@@ -27,6 +40,13 @@ export type ProductListItem = {
   category_name: string;
   category_slug: string;
   main_image: string | null;
+};
+
+export type ProductStockSnapshot = {
+  slug: string;
+  unit_type: ProductUnitType;
+  stock: number;
+  weight_options: ProductWeightOption[];
 };
 
 export type ProductDetail = ProductListItem & {
@@ -181,6 +201,7 @@ export type SupportThread = {
 export type CartLine = {
   id: number;
   product: ProductListItem;
+  weight_option: ProductWeightOption | null;
   quantity: number;
   line_total: number;
 };
@@ -223,7 +244,11 @@ export type OrderDetail = OrderListItem & {
     product_slug: string;
     price: number;
     quantity: number;
+    unit_type: ProductUnitType;
+    weight_option_label: string;
+    pieces_per_kg: number | null;
     line_total: number;
   }[];
   address: Address;
+  customer_notes?: string;
 };

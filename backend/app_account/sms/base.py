@@ -1,0 +1,2 @@
+class SmsGatewayError(Exception):
+    pass

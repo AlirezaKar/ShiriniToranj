@@ -2,12 +2,12 @@
 
 ## Prerequisites
 
-| Tool | Version | Notes |
-|------|---------|-------|
-| Python | 3.12+ | Virtualenv at repo root (`.venv`) |
-| Node.js | 20+ | For `frontend/` |
-| PostgreSQL | 16+ | Installed locally on port `5432` ([database.md](database.md)) |
-| Git | any | Optional: `scripts/helper/` git-flow cmds |
+| Tool       | Version | Notes                                                         |
+| ---------- | ------- | ------------------------------------------------------------- |
+| Python     | 3.12+   | Virtualenv at repo root (`.venv`)                             |
+| Node.js    | 20+     | For `frontend/`                                               |
+| PostgreSQL | 16+     | Installed locally on port `5432` ([database.md](database.md)) |
+| Git        | any     | Optional: `scripts/helper/` git-flow cmds                     |
 
 ## First-time setup
 
@@ -32,6 +32,12 @@ Edit `backend/.env` and set at minimum:
 
 ```env
 DB_PASSWORD=your_postgres_password
+```
+
+Install Caddy
+
+```cmd
+winget install CaddyServer.Caddy
 ```
 
 Other defaults are fine for local development.

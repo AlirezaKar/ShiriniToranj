@@ -70,7 +70,7 @@ export function SupportPanel({ onClose }: Props) {
 
   return (
     <div
-      className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-50 flex h-[min(36rem,78dvh)] min-h-[24rem] max-h-[min(40rem,90dvh)] flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl sm:inset-x-auto sm:end-[calc(1rem+env(safe-area-inset-right,0px))] sm:w-[min(22rem,calc(100vw-2rem))] lg:bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
+      className="fixed inset-x-3 bottom-[calc(5.25rem+var(--product-sticky-stack,0px)+env(safe-area-inset-bottom,0px))] z-50 flex h-[min(36rem,78dvh)] min-h-[24rem] max-h-[min(40rem,90dvh)] flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl transition-[bottom] duration-200 sm:inset-x-auto sm:right-[calc(1rem+env(safe-area-inset-right,0px))] sm:w-[min(22rem,calc(100vw-2rem))] lg:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))]"
       role="dialog"
       aria-label={fa.support.title}
     >

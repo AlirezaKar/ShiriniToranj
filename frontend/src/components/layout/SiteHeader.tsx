@@ -5,7 +5,7 @@ import type { Category } from "@/types/api";
 
 type Props = { categories: Category[] };
 
-/** 3-layer header — middle layer (HeaderMain) is sticky */
+/** TopBar + nav scroll away; HeaderMain sticks on scroll (sticky on the bar itself). */
 export function SiteHeader({ categories }: Props) {
   return (
     <header className="w-full">

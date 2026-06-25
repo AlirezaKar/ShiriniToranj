@@ -40,12 +40,23 @@ type FetchOptions = {
   method?: string;
   body?: string;
   token?: string | null;
+  /** Internal — skip single retry on timeout */
+  _noRetry?: boolean;
 };
 
-export async function apiFetch<T>(
+const isServer = typeof window === "undefined";
+const isDev = process.env.NODE_ENV === "development";
+const CLIENT_TIMEOUT_MS = isDev ? 15_000 : 25_000;
+const SERVER_TIMEOUT_MS = isDev ? 10_000 : 60_000;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function apiFetchOnce<T>(
   path: string,
-  params?: Record<string, string | number | boolean | undefined>,
-  options: FetchOptions = { revalidate: 60 },
+  params: Record<string, string | number | boolean | undefined> | undefined,
+  options: FetchOptions,
 ): Promise<T> {
   const url = new URL(path, API_BASE_URL);
   if (params) {
@@ -72,13 +83,15 @@ export async function apiFetch<T>(
   } else if (options.revalidate === false) {
     init.cache = "no-store";
   } else if (!options.token) {
-    init.next = { revalidate: options.revalidate ?? 60 };
+    init.next = {
+      revalidate: isDev ? false : (options.revalidate ?? 120),
+    };
   } else {
     init.cache = "no-store";
   }
 
   const controller = new AbortController();
-  const timeoutMs = 20_000;
+  const timeoutMs = isServer ? SERVER_TIMEOUT_MS : CLIENT_TIMEOUT_MS;
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   init.signal = controller.signal;
 
@@ -109,12 +122,84 @@ export async function apiFetch<T>(
   return res.json() as Promise<T>;
 }
 
+export async function apiFetch<T>(
+  path: string,
+  params?: Record<string, string | number | boolean | undefined>,
+  options: FetchOptions = {},
+): Promise<T> {
+  const method = options.method ?? "GET";
+
+  try {
+    return await apiFetchOnce<T>(path, params, options);
+  } catch (err) {
+    const isTimeout = err instanceof ApiError && err.status === 408;
+    const canRetry =
+      isServer &&
+      !options._noRetry &&
+      method === "GET" &&
+      !options.token &&
+      isTimeout;
+
+    if (canRetry) {
+      await sleep(400);
+      return apiFetchOnce<T>(path, params, { ...options, _noRetry: true });
+    }
+    throw err;
+  }
+}
+
 export async function apiFetchAuth<T>(
   path: string,
   token: string,
   options: Omit<FetchOptions, "token"> = { revalidate: false },
 ): Promise<T> {
   return apiFetch<T>(path, undefined, { ...options, token, revalidate: false });
+}
+
+export async function apiFetchAuthFormData<T>(
+  path: string,
+  token: string,
+  formData: FormData,
+  method: "POST" | "PATCH" | "PUT" = "POST",
+): Promise<T> {
+  const url = new URL(path, API_BASE_URL);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS);
+
+  let res: Response;
+  try {
+    res = await fetch(url.toString(), {
+      method,
+      headers: {
+        Accept: "application/json",
+        Authorization: `Token ${token}`,
+      },
+      body: formData,
+      cache: "no-store",
+      signal: controller.signal,
+    });
+  } catch (err) {
+    clearTimeout(timeoutId);
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new ApiError("مهلت اتصال به سرور تمام شد.", 408);
+    }
+    throw new ApiError("اتصال به سرور برقرار نشد.", 0);
+  }
+  clearTimeout(timeoutId);
+
+  if (!res.ok) {
+    const fallback = `API ${res.status}: ${path}`;
+    let detail = fallback;
+    try {
+      const err = await res.json();
+      detail = parseApiErrorBody(err, fallback);
+    } catch {
+      /* ignore */
+    }
+    throw new ApiError(detail, res.status);
+  }
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
 }
 
 export async function fetchPaginated<T>(

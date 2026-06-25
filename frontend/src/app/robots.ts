@@ -16,6 +16,7 @@ export default function robots(): MetadataRoute.Robots {
         "/wallet",
         "/auth/",
         "/dashboard",
+        "/manage",
         "/wishlist",
       ],
     },

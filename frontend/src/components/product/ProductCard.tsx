@@ -2,19 +2,33 @@ import Link from "next/link";
 import { MediaImage } from "@/components/ui/MediaImage";
 import { routes } from "@/lib/constants/routes";
 import { formatPrice } from "@/lib/utils/formatPrice";
+import { isProductOnSale } from "@/lib/utils/productUnits";
 import type { ProductListItem } from "@/types/api";
 
-type Props = { product: ProductListItem; priority?: boolean };
+type Props = {
+  product: ProductListItem;
+  priority?: boolean;
+  imageSizes?: string;
+  className?: string;
+};
 
-export function ProductCard({ product, priority }: Props) {
+export function ProductCard({
+  product,
+  priority,
+  imageSizes = "(max-width:640px) 50vw, (max-width:1024px) 33vw, 25vw",
+  className = "",
+}: Props) {
   const href = routes.product(product.slug);
   const outOfStock = product.stock <= 0;
+  const onSale = isProductOnSale(product);
 
   return (
-    <article className="group rounded-xl border border-border bg-background p-3 transition hover:shadow-md">
+    <article
+      className={`group h-full min-w-0 rounded-xl border border-border bg-background p-3 transition hover:shadow-md ${className}`}
+    >
       <Link href={href} className="block">
         <div className="relative aspect-square overflow-hidden rounded-lg bg-muted">
-          {product.is_on_sale && (
+          {onSale && (
             <span className="absolute start-2 top-2 z-10 rounded bg-sale px-2 py-0.5 text-xs text-white">
               حراج
             </span>
@@ -25,7 +39,7 @@ export function ProductCard({ product, priority }: Props) {
               alt={product.title}
               fill
               className="object-cover transition group-hover:scale-105"
-              sizes="(max-width:640px) 50vw, 25vw"
+              sizes={imageSizes}
               priority={priority}
             />
           ) : (
@@ -34,20 +48,26 @@ export function ProductCard({ product, priority }: Props) {
             </div>
           )}
         </div>
-        <h3 className="mt-3 line-clamp-2 text-sm font-medium">{product.title}</h3>
+        <h3 className="mt-3 line-clamp-2 text-sm font-medium">
+          {product.title}
+        </h3>
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          {product.is_on_sale && product.discounted_price != null && (
-            <span className="text-xs text-muted-foreground line-through">
+          {onSale ? (
+            <>
+              <span className="text-xs text-muted-foreground line-through">
+                {formatPrice(product.price)}
+              </span>
+              <span className="text-sm font-semibold text-primary">
+                {formatPrice(product.discounted_price!)}
+              </span>
+            </>
+          ) : (
+            <span className="text-sm font-semibold text-primary">
               {formatPrice(product.price)}
             </span>
           )}
-          <span className="text-sm font-semibold text-primary">
-            {formatPrice(product.final_price)}
-          </span>
         </div>
-        {outOfStock && (
-          <p className="mt-1 text-xs text-sale">ناموجود</p>
-        )}
+        {outOfStock && <p className="mt-1 text-xs text-sale">ناموجود</p>}
       </Link>
     </article>
   );

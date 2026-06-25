@@ -1,3 +1,5 @@
+import { encodeSlug } from "@/lib/constants/config";
+
 /** Single source of truth for storefront paths */
 export const routes = {
   home: "/",
@@ -18,6 +20,17 @@ export const routes = {
   wallet: "/wallet",
   profile: "/profile",
   profileBackup: "/profile/backup",
+  manage: "/manage",
+  manageProductNew: "/manage/products/new",
+  manageProductEdit: (slug: string) => `/manage/products/${encodeSlug(slug)}/edit`,
+  manageCategoryNew: "/manage/categories/new",
+  manageCategoryEdit: (slug: string) => `/manage/categories/${encodeSlug(slug)}/edit`,
+  manageBlogNew: "/manage/blog/new",
+  manageBlogEdit: (slug: string) => `/manage/blog/${encodeSlug(slug)}/edit`,
+  manageTutorialNew: "/manage/tutorials/new",
+  manageTutorialEdit: (slug: string) => `/manage/tutorials/${encodeSlug(slug)}/edit`,
+  manageCourseNew: "/manage/courses/new",
+  manageCourseEdit: (slug: string) => `/manage/courses/${encodeSlug(slug)}/edit`,
   dashboard: "/dashboard",
   login: "/auth/login",
   register: "/auth/register",

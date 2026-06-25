@@ -15,18 +15,20 @@ A practical checklist for improving search engine visibility. Use it before laun
 
 The Sweats storefront is a **Next.js App Router** site (`frontend/src/app/`) with Persian (`fa`) RTL content. Current gaps to address first:
 
-| Priority | Item | Status in repo |
-|----------|------|----------------|
-| Critical | Unique `title` + `description` per public page | Implemented (`generateMetadata` / `metadata` on all public routes) |
-| Critical | `sitemap.xml` listing products, blog, courses | Implemented (`frontend/src/app/sitemap.ts`) |
-| Critical | `robots.txt` (allow public, block account/checkout) | Implemented (`frontend/src/app/robots.ts`) |
-| Critical | Canonical URLs on all indexable pages | Implemented via `buildPageMetadata()` |
-| High | Open Graph + Twitter Card meta tags | Implemented |
-| High | Structured data (Product, Article, BreadcrumbList, FAQ, Video) | Implemented (`frontend/src/lib/seo/schemas.ts`) |
-| High | Server-rendered HTML for product/blog/course detail | SSR pages with metadata + JSON-LD |
-| High | `noindex` on cart, checkout, profile, auth | Implemented (route `layout.tsx` files) |
-| Medium | Image `alt` text on product/media components | Product detail uses API `alt_text` when available |
-| Medium | Core Web Vitals (LCP, INP, CLS) | Measure in production after deploy |
+
+| Priority | Item                                                           | Status in repo                                                     |
+| -------- | -------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Critical | Unique `title` + `description` per public page                 | Implemented (`generateMetadata` / `metadata` on all public routes) |
+| Critical | `sitemap.xml` listing products, blog, courses                  | Implemented (`frontend/src/app/sitemap.ts`)                        |
+| Critical | `robots.txt` (allow public, block account/checkout)            | Implemented (`frontend/src/app/robots.ts`)                         |
+| Critical | Canonical URLs on all indexable pages                          | Implemented via `buildPageMetadata()`                              |
+| High     | Open Graph + Twitter Card meta tags                            | Implemented                                                        |
+| High     | Structured data (Product, Article, BreadcrumbList, FAQ, Video) | Implemented (`frontend/src/lib/seo/schemas.ts`)                    |
+| High     | Server-rendered HTML for product/blog/course detail            | SSR pages with metadata + JSON-LD                                  |
+| High     | `noindex` on cart, checkout, profile, auth                     | Implemented (route `layout.tsx` files)                             |
+| Medium   | Image `alt` text on product/media components                   | Product detail uses API `alt_text` when available                  |
+| Medium   | Core Web Vitals (LCP, INP, CLS)                                | Measure in production after deploy                                 |
+
 
 ---
 
@@ -38,8 +40,8 @@ Search engines must be able to discover, fetch, and index your pages.
 
 - [ ] **Site is publicly reachable** — no login wall on product, blog, or category pages.
 - [ ] **HTTPS everywhere** — valid SSL certificate; HTTP redirects to HTTPS.
-- [ ] **`robots.txt`** exists at `/robots.txt` and references the sitemap URL.
-- [ ] **`sitemap.xml`** (or sitemap index) submitted in Google Search Console and Bing Webmaster Tools.
+- [ ] `**robots.txt`** exists at `/robots.txt` and references the sitemap URL.
+- [ ] `**sitemap.xml**` (or sitemap index) submitted in Google Search Console and Bing Webmaster Tools.
 - [ ] **Important URLs return HTTP 200** — not 404, 500, or soft-404 (empty page with 200).
 - [ ] **No accidental `noindex`** on pages you want ranked (`<meta name="robots" content="noindex">` or `X-Robots-Tag`).
 - [ ] **Canonical tags** on every indexable page point to the preferred URL (no duplicate content from query params or trailing slashes).
@@ -92,21 +94,23 @@ Every indexable page needs unique, accurate signals.
 
 ### Images and media
 
-- [ ] **`alt` attributes** on all meaningful images (product photos, blog hero images).
+- [ ] `**alt` attributes** on all meaningful images (product photos, blog hero images).
 - [ ] **Descriptive file names** where possible (`chocolate-cake.webp` not `IMG_001.webp`).
 - [ ] **Compressed images** — WebP/AVIF; reasonable dimensions (backend already converts to WebP).
 - [ ] **Lazy loading** below the fold; **priority** for LCP hero image.
 
 ### For this storefront
 
-| Page type | Title pattern (example) | Meta description focus |
-|-----------|-------------------------|-------------------------|
-| Home | `شیرینی‌خانه \| فروشگاه آنلاین شیرینی و کیک` | Brand + main categories + delivery area |
-| Product | `{product.title} \| شیرینی‌خانه` | Price, key ingredients, availability |
-| Category / listing | `{category} \| فروشگاه شیرینی‌خانه` | What you sell in that category |
-| Blog post | `{post.title} \| وبلاگ شیرینی‌خانه` | Summary of article |
-| Course | `{course.title} \| دوره آموزشی` | What the learner gains |
-| About / Contact / FAQ | Page name + brand | Trust, location, support |
+
+| Page type             | Title pattern (example)                     | Meta description focus                  |
+| --------------------- | ------------------------------------------- | --------------------------------------- |
+| Home                  | `شیرینی‌خانه | فروشگاه آنلاین شیرینی و کیک` | Brand + main categories + delivery area |
+| Product               | `{product.title} | شیرینی‌خانه`             | Price, key ingredients, availability    |
+| Category / listing    | `{category} | فروشگاه شیرینی‌خانه`          | What you sell in that category          |
+| Blog post             | `{post.title} | وبلاگ شیرینی‌خانه`          | Summary of article                      |
+| Course                | `{course.title} | دوره آموزشی`              | What the learner gains                  |
+| About / Contact / FAQ | Page name + brand                           | Trust, location, support                |
+
 
 ---
 
@@ -115,13 +119,13 @@ Every indexable page needs unique, accurate signals.
 ### HTML and rendering
 
 - [ ] **Critical content in initial HTML** — crawlers see product title, price, description without requiring heavy JS execution.
-- [ ] **`lang="fa"` and `dir="rtl"`** on `<html>` (already set in `layout.tsx`).
+- [ ] `**lang="fa"` and `dir="rtl"`** on `<html>` (already set in `layout.tsx`).
 - [ ] **Valid semantic HTML** — `<main>`, `<nav>`, `<article>`, `<header>`, `<footer>`.
 - [ ] **No hidden text** or cloaking (CSS-only keyword dumps).
 
 ### Meta and social
 
-- [ ] **`metadataBase`** in root layout — absolute URLs for OG images and canonicals.
+- [ ] `**metadataBase`** in root layout — absolute URLs for OG images and canonicals.
 - [ ] **Open Graph** — `og:title`, `og:description`, `og:image`, `og:url`, `og:type`, `og:locale` (`fa_IR`).
 - [ ] **Twitter Card** — `summary_large_image` with title, description, image.
 - [ ] **Favicon** — ICO/PNG/SVG; apple-touch-icon for mobile bookmarks.
@@ -139,10 +143,10 @@ Validate with [Google Rich Results Test](https://search.google.com/test/rich-res
 
 ### Performance (ranking factor)
 
-- [ ] **LCP** (Largest Contentful Paint) &lt; 2.5s on mobile.
-- [ ] **INP** (Interaction to Next Paint) &lt; 200ms.
-- [ ] **CLS** (Cumulative Layout Shift) &lt; 0.1.
-- [ ] **TTFB** reasonable on server-rendered pages (&lt; 800ms ideal).
+- [ ] **LCP** (Largest Contentful Paint) < 2.5s on mobile.
+- [ ] **INP** (Interaction to Next Paint) < 200ms.
+- [ ] **CLS** (Cumulative Layout Shift) < 0.1.
+- [ ] **TTFB** reasonable on server-rendered pages (< 800ms ideal).
 - [ ] **Font loading** optimized — `next/font` (Vazirmatn) with `display: swap` (verify).
 - [ ] **JS bundle size** — avoid shipping large client bundles on content-heavy pages.
 
@@ -168,8 +172,8 @@ Validate with [Google Rich Results Test](https://search.google.com/test/rich-res
 
 ## 6. International and local (Persian / Iran)
 
-- [ ] **`lang="fa"`** sitewide; no mixed-language pages without `hreflang`.
-- [ ] **`hreflang`** only if you add other languages later (e.g. `fa-IR`, `en`).
+- [ ] `**lang="fa"`** sitewide; no mixed-language pages without `hreflang`.
+- [ ] `**hreflang**` only if you add other languages later (e.g. `fa-IR`, `en`).
 - [ ] **Persian typography** — proper RTL, readable line length, correct numerals if mixed.
 - [ ] **Local signals** — address, phone, business hours on contact/about (helps local trust).
 - [ ] **Iran payment/shipping** mentioned where relevant (builds relevance for local queries).
@@ -212,14 +216,16 @@ Not controlled in code, but required for competitive rankings:
 
 ### Tools to run regularly
 
-| Tool | What it checks |
-|------|----------------|
-| [Google Search Console](https://search.google.com/search-console) | Index coverage, clicks, Core Web Vitals, manual actions |
-| [PageSpeed Insights](https://pagespeed.web.dev/) | Performance, LCP/INP/CLS |
-| [Rich Results Test](https://search.google.com/test/rich-results) | JSON-LD validity |
-| [Mobile-Friendly Test](https://search.google.com/test/mobile-friendly) | Mobile usability |
-| Lighthouse (Chrome DevTools) | SEO, performance, accessibility audit |
-| `site:yourdomain.com` in Google | Rough index count |
+
+| Tool                                                                   | What it checks                                          |
+| ---------------------------------------------------------------------- | ------------------------------------------------------- |
+| [Google Search Console](https://search.google.com/search-console)      | Index coverage, clicks, Core Web Vitals, manual actions |
+| [PageSpeed Insights](https://pagespeed.web.dev/)                       | Performance, LCP/INP/CLS                                |
+| [Rich Results Test](https://search.google.com/test/rich-results)       | JSON-LD validity                                        |
+| [Mobile-Friendly Test](https://search.google.com/test/mobile-friendly) | Mobile usability                                        |
+| Lighthouse (Chrome DevTools)                                           | SEO, performance, accessibility audit                   |
+| `site:yourdomain.com` in Google                                        | Rough index count                                       |
+
 
 ### Recurring tasks
 
@@ -255,7 +261,7 @@ frontend/src/app/
 └── not-found.tsx           # helpful 404
 ```
 
-**`generateMetadata` example pattern** (product page):
+`**generateMetadata` example pattern** (product page):
 
 ```ts
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -299,7 +305,7 @@ Use this condensed list for a quick pass/fail before sharing scores with stakeho
 - [ ] Open Graph / Twitter cards
 - [ ] Product + Article structured data
 - [ ] Image alt text on key pages
-- [ ] LCP &lt; 2.5s mobile
+- [ ] LCP < 2.5s mobile
 - [ ] Internal linking between products, categories, blog
 - [ ] 404 page useful
 - [ ] Breadcrumb schema
@@ -319,3 +325,4 @@ Use this condensed list for a quick pass/fail before sharing scores with stakeho
 - [Architecture](architecture.md) — frontend routing and API
 - [Deploy staging](deploy.md) — production URL for Search Console
 - [Project structure](project-structure.md) — `frontend/src/app/` layout
+

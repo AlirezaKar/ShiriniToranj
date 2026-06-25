@@ -3,8 +3,6 @@ import { endpoints } from "@/lib/constants/endpoints";
 import { routes } from "@/lib/constants/routes";
 import type { BlogPostListItem, CourseListItem, ProductListItem, Tutorial } from "@/types/api";
 import type { Paginated } from "@/types/api";
-import { fetchCourse } from "@/lib/api/courses";
-
 async function fetchAllPaginated<T>(path: string, pageSize = 100): Promise<T[]> {
   const all: T[] = [];
   let page = 1;
@@ -71,27 +69,11 @@ export async function collectSitemapEntries(baseUrl: string): Promise<SitemapEnt
     priority: 0.7,
   }));
 
-  const courseEntries: SitemapEntry[] = [];
-  for (const course of courses) {
-    courseEntries.push({
-      url: `${base}${routes.course(course.slug)}`,
-      changeFrequency: "weekly",
-      priority: 0.7,
-    });
-
-    try {
-      const detail = await fetchCourse(course.slug);
-      for (const episode of detail.episodes) {
-        courseEntries.push({
-          url: `${base}${routes.courseWatch(course.slug, episode.slug)}`,
-          changeFrequency: "monthly",
-          priority: 0.6,
-        });
-      }
-    } catch {
-      /* skip episode URLs if course detail unavailable */
-    }
-  }
+  const courseEntries: SitemapEntry[] = courses.map((course) => ({
+    url: `${base}${routes.course(course.slug)}`,
+    changeFrequency: "weekly" as const,
+    priority: 0.7,
+  }));
 
   const tutorialEntries: SitemapEntry[] = tutorials.map((t) => ({
     url: `${base}${routes.tutorialWatch(t.slug)}`,

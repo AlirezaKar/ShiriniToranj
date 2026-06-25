@@ -7,6 +7,8 @@ from app_account.views import (
     LogoutView,
     MeView,
     RegisterView,
+    ResendOtpView,
+    VerifyOtpView,
 )
 from app_content.views import (
     BlogCommentCreateView,
@@ -35,6 +37,7 @@ from app_product.views import (
     ProductCommentCreateView,
     ProductDetailView,
     ProductListView,
+    ProductStockView,
     RelatedProductListView,
 )
 from app_order.views import (
@@ -51,9 +54,31 @@ from app_order.views import (
 
 from app_chat.views import ContactFormView, SupportMessageCreateView, SupportThreadView
 from app_main.views import DatabaseBackupListCreateView
+from app_manage.views import (
+    ManageBlogDetailView,
+    ManageBlogListCreateView,
+    ManageCategoryDetailView,
+    ManageCategoryListCreateView,
+    ManageCourseDetailView,
+    ManageCourseEpisodeDetailView,
+    ManageCourseEpisodeListCreateView,
+    ManageCourseListCreateView,
+    ManageEditorImageUploadView,
+    ManageProductDetailView,
+    ManageProductImageDetailView,
+    ManageProductImageListCreateView,
+    ManageProductListCreateView,
+    ManageProductWeightOptionDetailView,
+    ManageProductWeightOptionListCreateView,
+    ManageTutorialDetailView,
+    ManageTutorialListCreateView,
+    ManageVideoUploadView,
+)
 
 urlpatterns = [
     path("auth/login/", LoginView.as_view(), name="api-auth-login"),
+    path("auth/verify-otp/", VerifyOtpView.as_view(), name="api-auth-verify-otp"),
+    path("auth/resend-otp/", ResendOtpView.as_view(), name="api-auth-resend-otp"),
     path("auth/register/", RegisterView.as_view(), name="api-auth-register"),
     path("auth/logout/", LogoutView.as_view(), name="api-auth-logout"),
     path("auth/me/", MeView.as_view(), name="api-auth-me"),
@@ -88,6 +113,7 @@ urlpatterns = [
     path("wallet/pay-order/<int:order_id>/", WalletPayOrderView.as_view(), name="api-wallet-pay-order"),
     path("categories/", CategoryListView.as_view(), name="api-categories"),
     path("products/", ProductListView.as_view(), name="api-products"),
+    path("products/<str:slug>/stock/", ProductStockView.as_view(), name="api-product-stock"),
     path("products/<str:slug>/", ProductDetailView.as_view(), name="api-product-detail"),
     path(
         "products/<str:slug>/related/",
@@ -131,4 +157,46 @@ urlpatterns = [
     path("support/messages/", SupportMessageCreateView.as_view(), name="api-support-messages"),
     path("contact/", ContactFormView.as_view(), name="api-contact"),
     path("admin/backups/", DatabaseBackupListCreateView.as_view(), name="api-admin-backups"),
+    path("manage/upload/image/", ManageEditorImageUploadView.as_view(), name="api-manage-upload-image"),
+    path("manage/upload/video/", ManageVideoUploadView.as_view(), name="api-manage-upload-video"),
+    path("manage/categories/", ManageCategoryListCreateView.as_view(), name="api-manage-categories"),
+    path("manage/categories/<str:slug>/", ManageCategoryDetailView.as_view(), name="api-manage-category-detail"),
+    path("manage/products/", ManageProductListCreateView.as_view(), name="api-manage-products"),
+    path("manage/products/<str:slug>/", ManageProductDetailView.as_view(), name="api-manage-product-detail"),
+    path(
+        "manage/products/<str:slug>/images/",
+        ManageProductImageListCreateView.as_view(),
+        name="api-manage-product-images",
+    ),
+    path(
+        "manage/products/<str:slug>/images/<int:image_id>/",
+        ManageProductImageDetailView.as_view(),
+        name="api-manage-product-image-detail",
+    ),
+    path(
+        "manage/products/<str:slug>/weight-options/",
+        ManageProductWeightOptionListCreateView.as_view(),
+        name="api-manage-product-weight-options",
+    ),
+    path(
+        "manage/products/<str:slug>/weight-options/<int:option_id>/",
+        ManageProductWeightOptionDetailView.as_view(),
+        name="api-manage-product-weight-option-detail",
+    ),
+    path("manage/blog/", ManageBlogListCreateView.as_view(), name="api-manage-blog"),
+    path("manage/blog/<str:slug>/", ManageBlogDetailView.as_view(), name="api-manage-blog-detail"),
+    path("manage/tutorials/", ManageTutorialListCreateView.as_view(), name="api-manage-tutorials"),
+    path("manage/tutorials/<str:slug>/", ManageTutorialDetailView.as_view(), name="api-manage-tutorial-detail"),
+    path("manage/courses/", ManageCourseListCreateView.as_view(), name="api-manage-courses"),
+    path("manage/courses/<str:slug>/", ManageCourseDetailView.as_view(), name="api-manage-course-detail"),
+    path(
+        "manage/courses/<str:slug>/episodes/",
+        ManageCourseEpisodeListCreateView.as_view(),
+        name="api-manage-course-episodes",
+    ),
+    path(
+        "manage/courses/<str:slug>/episodes/<str:episode_slug>/",
+        ManageCourseEpisodeDetailView.as_view(),
+        name="api-manage-course-episode-detail",
+    ),
 ]

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { FormEvent, useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { AccountLayout } from "@/components/account/AccountLayout";
 import { fa } from "@/lib/i18n/fa";
@@ -8,12 +9,14 @@ import { routes } from "@/lib/constants/routes";
 import { formatPrice } from "@/lib/utils/formatPrice";
 import { fetchWallet } from "@/lib/api/wallet";
 import { fetchOrders } from "@/lib/api/orders";
-import { useEffect, useState } from "react";
 
 export default function ProfilePageClient() {
-  const { user, token, loading } = useAuth();
+  const { user, token, loading, updatePhoneNumber } = useAuth();
   const [balance, setBalance] = useState<number | null>(null);
   const [orderCount, setOrderCount] = useState<number | null>(null);
+  const [phoneInput, setPhoneInput] = useState("");
+  const [phoneError, setPhoneError] = useState("");
+  const [phoneBusy, setPhoneBusy] = useState(false);
 
   useEffect(() => {
     if (!token) return;
@@ -25,6 +28,21 @@ export default function ProfilePageClient() {
       .catch(() => setOrderCount(null));
   }, [token]);
 
+  async function handlePhoneSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (phoneBusy) return;
+    setPhoneError("");
+    setPhoneBusy(true);
+    try {
+      await updatePhoneNumber(phoneInput.trim());
+      setPhoneInput("");
+    } catch (err) {
+      setPhoneError(err instanceof Error ? err.message : fa.common.error);
+    } finally {
+      setPhoneBusy(false);
+    }
+  }
+
   if (loading) {
     return <p className="p-8 text-center text-muted-foreground">{fa.common.loading}</p>;
   }
@@ -33,7 +51,7 @@ export default function ProfilePageClient() {
     return (
       <div className="mx-auto max-w-lg px-4 py-16 text-center">
         <p className="text-muted-foreground">{fa.profile.loginRequired}</p>
-        <Link href={routes.login} className="mt-4 inline-block text-primary hover:underline">
+        <Link href={`${routes.login}?next=${encodeURIComponent(routes.profile)}`} className="mt-4 inline-block text-primary hover:underline">
           {fa.header.loginRegister}
         </Link>
       </div>
@@ -68,8 +86,44 @@ export default function ProfilePageClient() {
             <dt className="text-xs font-medium text-muted-foreground">{fa.profile.fullName}</dt>
             <dd className="mt-2 font-semibold">{fullName}</dd>
           </div>
+          <div className="rounded-xl border border-border bg-muted/30 p-4 sm:col-span-2">
+            <dt className="text-xs font-medium text-muted-foreground">{fa.profile.phoneNumber}</dt>
+            <dd className="mt-2 font-semibold" dir="ltr">
+              {user.phone_number || fa.profile.notSet}
+            </dd>
+          </div>
         </dl>
       </section>
+
+      {!user.phone_number ? (
+        <section className="mt-8 rounded-xl border border-border bg-background p-6 shadow-sm">
+          <h2 className="text-lg font-bold">{fa.profile.addPhoneTitle}</h2>
+          <p className="mt-2 text-sm text-muted-foreground">{fa.profile.addPhoneSubtitle}</p>
+          <form onSubmit={handlePhoneSubmit} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <label className="text-sm font-medium">{fa.auth.phoneNumber}</label>
+              <input
+                value={phoneInput}
+                onChange={(e) => setPhoneInput(e.target.value.replace(/\D/g, "").slice(0, 11))}
+                className="mt-1 w-full rounded-lg border border-border px-4 py-2"
+                autoComplete="tel"
+                inputMode="numeric"
+                placeholder={fa.auth.phoneHint}
+                dir="ltr"
+                required
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={phoneBusy}
+              className="rounded-lg bg-primary px-6 py-2 font-medium text-primary-foreground hover:bg-primary-dark disabled:opacity-50"
+            >
+              {phoneBusy ? fa.common.loading : fa.profile.addPhoneSave}
+            </button>
+          </form>
+          {phoneError ? <p className="mt-2 text-sm text-sale">{phoneError}</p> : null}
+        </section>
+      ) : null}
 
       <section className="mt-8">
         <div className="mb-4 flex items-center gap-4">

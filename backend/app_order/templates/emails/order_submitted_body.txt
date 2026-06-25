@@ -1,0 +1,27 @@
+{{ customer_name }} عزیز،
+
+سفارش شما با موفقیت ثبت شد و در حال انتقال به درگاه پرداخت هستید.
+
+شماره سفارش: {{ order_id }}
+مبلغ کل: {{ order_total }} تومان
+
+اقلام سفارش:
+{% for item in items %}- {{ item.title }} — {{ item.quantity_label }} — {{ item.line_total }} تومان
+{% endfor %}
+
+آدرس ارسال:
+{{ address.receiver_name }} — {{ address.receiver_phone }}
+{{ address.province }}، {{ address.city }}
+{{ address.postal_address }}
+کد پستی: {{ address.postal_code }}
+{% if customer_notes %}
+
+توضیحات شما:
+{{ customer_notes }}
+{% endif %}
+
+برای مشاهده سفارش‌های خود:
+{{ orders_url }}
+
+از خرید شما سپاسگزاریم.
+{{ shop_name }}

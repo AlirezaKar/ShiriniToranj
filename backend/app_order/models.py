@@ -37,6 +37,14 @@ class CartItem(models.Model):
         on_delete=models.CASCADE,
         related_name="cart_items",
     )
+    weight_option = models.ForeignKey(
+        "app_product.ProductWeightOption",
+        verbose_name=_("گزینه وزنی"),
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="cart_items",
+    )
     quantity = models.PositiveIntegerField(_("تعداد"), default=1)
 
     class Meta:
@@ -45,7 +53,13 @@ class CartItem(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["cart", "product"],
-                name="uniq_cart_product",
+                condition=models.Q(weight_option__isnull=True),
+                name="uniq_cart_product_piece",
+            ),
+            models.UniqueConstraint(
+                fields=["cart", "product", "weight_option"],
+                condition=models.Q(weight_option__isnull=False),
+                name="uniq_cart_product_weight_option",
             ),
         ]
 
@@ -57,7 +71,7 @@ class CartItem(models.Model):
 
     @property
     def line_total(self) -> int:
-        return self.product.final_price * self.quantity
+        return self.product.line_total_for_quantity(self.quantity)
 
 
 class Order(models.Model):
@@ -86,6 +100,11 @@ class Order(models.Model):
         default=Status.PENDING,
     )
     total_price = models.PositiveIntegerField(_("مبلغ کل (تومان)"))
+    customer_notes = models.TextField(
+        _("توضیحات مشتری"),
+        blank=True,
+        help_text=_("توضیحات اختیاری مشتری هنگام ثبت سفارش."),
+    )
     tracking_code = models.CharField(
         _("کد رهگیری پستی"),
         max_length=100,
@@ -102,6 +121,16 @@ class Order(models.Model):
         help_text=_("برای پرداخت آنلاین (مثلاً زرین‌پال) — اختیاری"),
     )
     is_paid = models.BooleanField(_("پرداخت شده"), default=False)
+    submitted_email_sent_at = models.DateTimeField(
+        _("ایمیل ثبت سفارش ارسال شد"),
+        null=True,
+        blank=True,
+    )
+    paid_email_sent_at = models.DateTimeField(
+        _("ایمیل پرداخت موفق ارسال شد"),
+        null=True,
+        blank=True,
+    )
 
     class Meta:
         verbose_name = _("سفارش")
@@ -132,7 +161,25 @@ class OrderItem(models.Model):
         _("قیمت (تومان)"),
         help_text=_("قیمت در لحظه خرید"),
     )
-    quantity = models.PositiveIntegerField(_("تعداد"))
+    quantity = models.PositiveIntegerField(
+        _("تعداد / مقدار"),
+        help_text=_("برای محصولات وزنی: مقدار به گرم."),
+    )
+    unit_type = models.CharField(
+        _("واحد فروش"),
+        max_length=10,
+        default="piece",
+    )
+    weight_option_label = models.CharField(
+        _("عنوان گزینه وزنی"),
+        max_length=120,
+        blank=True,
+    )
+    pieces_per_kg = models.PositiveIntegerField(
+        _("تعداد در هر کیلو"),
+        null=True,
+        blank=True,
+    )
 
     class Meta:
         verbose_name = _("آیتم سفارش")
@@ -146,4 +193,6 @@ class OrderItem(models.Model):
 
     @property
     def line_total(self) -> int:
+        if self.unit_type == "weight":
+            return (self.price * self.quantity) // 1000
         return self.price * self.quantity

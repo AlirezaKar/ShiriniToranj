@@ -1,0 +1,13 @@
+[Unit]
+Description=Caddy reverse proxy with automatic HTTPS
+After=network.target sweats-api.service sweats-web.service
+Requires=sweats-api.service sweats-web.service
+
+[Service]
+Type=simple
+Environment=SITE_DOMAIN=example.com
+ExecStart=/usr/bin/caddy run --config /opt/sweats/deploy/caddy/Caddyfile.prod
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

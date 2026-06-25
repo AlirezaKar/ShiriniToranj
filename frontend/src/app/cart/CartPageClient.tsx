@@ -7,7 +7,9 @@ import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { fa } from "@/lib/i18n/fa";
 import { routes } from "@/lib/constants/routes";
+import { ProductQuantityPicker } from "@/components/product/ProductQuantityPicker";
 import { formatPrice } from "@/lib/utils/formatPrice";
+import { formatPricePerUnit, isWeightProduct } from "@/lib/utils/productUnits";
 
 export default function CartPageClient() {
   const router = useRouter();
@@ -64,23 +66,22 @@ export default function CartPageClient() {
               <Link href={routes.product(item.product.slug)} className="font-medium hover:text-primary">
                 {item.product.title}
               </Link>
-              <p className="mt-1 text-sm text-primary">{formatPrice(item.product.final_price)}</p>
+              <p className="mt-1 text-sm text-primary">{formatPricePerUnit(item.product)}</p>
+              {isWeightProduct(item.product) && item.weight_option ? (
+                <p className="mt-1 text-xs text-muted-foreground">{item.weight_option.display_label}</p>
+              ) : null}
 
               <div className="mt-3 flex flex-wrap items-center gap-3">
-                <label className="flex items-center gap-2 text-sm">
-                  <span className="text-muted-foreground">{fa.cart.quantity}</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={item.product.stock}
-                    value={item.quantity}
-                    onChange={(e) => {
-                      const value = parseInt(e.target.value, 10);
-                      if (Number.isFinite(value)) void setQuantity(item.id, value);
-                    }}
-                    className="w-16 rounded border border-border px-2 py-1"
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs text-muted-foreground">{fa.cart.quantity}</span>
+                  <ProductQuantityPicker
+                    product={item.product}
+                    quantity={item.quantity}
+                    weightOption={item.weight_option}
+                    weightOptionLocked
+                    onChange={(value) => void setQuantity(item.id, value)}
                   />
-                </label>
+                </div>
                 <button
                   type="button"
                   onClick={() => void removeItem(item.id)}

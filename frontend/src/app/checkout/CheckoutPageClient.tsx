@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { FormEvent, useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { fetchAddresses } from "@/lib/api/addresses";
@@ -11,7 +11,9 @@ import { checkout } from "@/lib/api/checkout";
 import { fa } from "@/lib/i18n/fa";
 import { routes } from "@/lib/constants/routes";
 import { formatPrice } from "@/lib/utils/formatPrice";
+import { formatProductQuantity } from "@/lib/utils/productUnits";
 import { normalizeDigits } from "@/lib/utils/normalizeDigits";
+import { redirectOnce } from "@/lib/utils/navigation";
 import type { Address } from "@/types/api";
 
 const emptyAddress: AddressInput = {
@@ -56,25 +58,56 @@ function validateAddressForm(form: AddressInput): string | null {
 
 export default function CheckoutPageClient() {
   const router = useRouter();
-  const { user, token, loading: authLoading } = useAuth();
+  const pathname = usePathname();
+  const { user, token, loading: authLoading, refreshMe } = useAuth();
   const { cart, loading: cartLoading, refreshCart } = useCart();
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<number | "new">("new");
   const [form, setForm] = useState(emptyAddress);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [orderNotes, setOrderNotes] = useState("");
+  const [email, setEmail] = useState("");
+  const addressesLoaded = useRef(false);
+  const profileHydrated = useRef(false);
+  const loginRedirectGuard = useRef<string | null>(null);
+  const cartRedirectGuard = useRef<string | null>(null);
 
   useEffect(() => {
-    if (authLoading) return;
-    if (cartLoading) return;
+    if (authLoading || cartLoading) return;
+
+    const loginHref = `${routes.login}?next=${encodeURIComponent(routes.checkout)}`;
+
     if (!user || !token) {
-      router.replace(`${routes.login}?next=${encodeURIComponent(routes.checkout)}`);
+      redirectOnce(router, loginHref, pathname, loginRedirectGuard);
       return;
     }
+
     if (cart.items.length === 0) {
-      router.replace(routes.cart);
+      redirectOnce(router, routes.cart, pathname, cartRedirectGuard);
+    }
+  }, [authLoading, cartLoading, user, token, cart.items.length, router, pathname]);
+
+  useEffect(() => {
+    if (authLoading || !token || profileHydrated.current) return;
+    if (user?.email) {
+      profileHydrated.current = true;
       return;
     }
+    profileHydrated.current = true;
+    void refreshMe();
+  }, [authLoading, token, user?.email, refreshMe]);
+
+  useEffect(() => {
+    if (!user?.email) return;
+    setEmail((current) => current || user.email || "");
+  }, [user?.email]);
+
+  useEffect(() => {
+    if (authLoading || cartLoading || !user || !token || cart.items.length === 0) return;
+    if (addressesLoaded.current) return;
+    addressesLoaded.current = true;
+
     fetchAddresses(token)
       .then((data) => {
         setAddresses(data);
@@ -84,7 +117,7 @@ export default function CheckoutPageClient() {
         }
       })
       .catch(() => {});
-  }, [authLoading, cartLoading, user, token, cart.items.length, router]);
+  }, [authLoading, cartLoading, user, token, cart.items.length]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -97,11 +130,22 @@ export default function CheckoutPageClient() {
       const serverCart = await refreshCart();
       if (serverCart.items.length === 0) {
         setError(fa.checkout.emptyCart);
-        router.replace(routes.cart);
+        redirectOnce(router, routes.cart, pathname, cartRedirectGuard);
         return;
       }
 
-      let payload: { address_id?: number; address?: AddressInput };
+      const trimmedEmail = email.trim();
+      if (!trimmedEmail) {
+        setError(fa.auth.emailRequired);
+        return;
+      }
+
+      let payload: {
+        email: string;
+        address_id?: number;
+        address?: AddressInput;
+        customer_notes?: string;
+      };
 
       if (selectedAddressId === "new") {
         const normalized = normalizeAddressForm(form);
@@ -110,10 +154,13 @@ export default function CheckoutPageClient() {
           setError(validationError);
           return;
         }
-        payload = { address: normalized };
+        payload = { email: trimmedEmail, address: normalized };
       } else {
-        payload = { address_id: selectedAddressId };
+        payload = { email: trimmedEmail, address_id: selectedAddressId };
       }
+
+      const notes = orderNotes.trim();
+      if (notes) payload.customer_notes = notes;
 
       const result = await checkout(token, payload);
       await refreshCart();
@@ -140,6 +187,21 @@ export default function CheckoutPageClient() {
 
       <form className="mt-8 grid gap-8 lg:grid-cols-5" onSubmit={(e) => void handleSubmit(e)}>
         <section className="lg:col-span-3">
+          <div className="mb-8">
+            <h2 className="text-lg font-bold">{fa.checkout.contactEmail}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{fa.checkout.contactEmailHint}</p>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className={`${inputClass} mt-4`}
+              autoComplete="email"
+              placeholder={fa.auth.emailHint}
+              dir="ltr"
+              required
+            />
+          </div>
+
           <h2 className="text-lg font-bold">{fa.checkout.shippingTitle}</h2>
 
           {addresses.length > 0 ? (
@@ -248,6 +310,23 @@ export default function CheckoutPageClient() {
               </Field>
             </div>
           ) : null}
+
+          <section className="mt-8">
+            <h2 className="text-lg font-bold">{fa.checkout.orderNotes}</h2>
+            <textarea
+              value={orderNotes}
+              onChange={(e) => setOrderNotes(e.target.value)}
+              placeholder={fa.checkout.orderNotesPlaceholder}
+              className={`${inputClass} mt-4 min-h-28`}
+              maxLength={2000}
+            />
+            <p className="mt-2 text-xs text-muted-foreground">
+              {fa.checkout.orderNotesHint}{" "}
+              <a href={`tel:${fa.header.phoneHref}`} className="text-primary hover:underline">
+                {fa.header.phone}
+              </a>
+            </p>
+          </section>
         </section>
 
         <aside className="lg:col-span-2">
@@ -257,7 +336,8 @@ export default function CheckoutPageClient() {
               {cart.items.map((item) => (
                 <li key={item.id} className="flex justify-between gap-3">
                   <span className="line-clamp-2 text-muted-foreground">
-                    {item.product.title} × {item.quantity}
+                    {item.product.title} ×{" "}
+                    {formatProductQuantity(item.product, item.quantity, item.weight_option)}
                   </span>
                   <span className="shrink-0">{formatPrice(item.line_total)}</span>
                 </li>
