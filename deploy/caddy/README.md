@@ -4,9 +4,9 @@
 
 1. Start Redis (optional): `docker compose up -d redis`
 2. Run `start-all-dev-proxy.cmd` from the repo root, or start manually:
-   - Django on `:8000`
-   - Next.js on `:3000` (`npm run dev`)
-   - Caddy: `deploy\caddy\caddy.exe run --config deploy\caddy\Caddyfile.dev`
+   - Django on `:8000` (`scripts\start-backend-dev.cmd`)
+   - Next.js on `:5173` (`scripts\start-frontend-dev.cmd 5173`)
+   - Caddy: `scripts\start-caddy-dev.cmd`
 3. Open **http://localhost:8080** (storefront)
 4. Django admin (with CSS): **http://localhost:8080/admin/** — `/static/*` is proxied to Django
 
@@ -15,7 +15,7 @@
 | Path | Upstream |
 |------|----------|
 | `/api/*`, `/static/*`, `/media/*`, `/admin/*` | Django `:8000` |
-| everything else | Next.js `:3000` |
+| everything else | Next.js `:5173` |
 
 **Dev server:** `npm run dev` uses Webpack (stable on Windows). `npm run dev:turbo` for Turbopack. If you see `ChunkLoadError`, run `npm run dev:clean`.
 

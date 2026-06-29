@@ -18,10 +18,25 @@ export const endpoints = {
   courseFiles: (slug: string) => `/api/courses/${encodeSlug(slug)}/files/`,
   courseReview: (slug: string) => `/api/courses/${encodeSlug(slug)}/reviews/`,
   courseMyReview: (slug: string) => `/api/courses/${encodeSlug(slug)}/reviews/mine/`,
+  courseReport: (slug: string) => `/api/courses/${encodeSlug(slug)}/report/`,
+  lessonQuiz: (courseSlug: string, lessonSlug: string) =>
+    `/api/courses/${encodeSlug(courseSlug)}/lessons/${encodeSlug(lessonSlug)}/quiz/`,
+  lessonQuizSubmit: (courseSlug: string, lessonSlug: string) =>
+    `/api/courses/${encodeSlug(courseSlug)}/lessons/${encodeSlug(lessonSlug)}/quiz/submit/`,
+  lessonQuizAttempts: (courseSlug: string, lessonSlug: string) =>
+    `/api/courses/${encodeSlug(courseSlug)}/lessons/${encodeSlug(lessonSlug)}/quiz/attempts/`,
+  instructor: (username: string) => `/api/instructors/${encodeURIComponent(username)}/`,
+  instructorCourses: (username: string) =>
+    `/api/instructors/${encodeURIComponent(username)}/courses/`,
+  instructorProfile: "/api/instructor/profile/",
+  instructorUsers: "/api/instructor/users/",
   authLogin: "/api/auth/login/",
   authRegister: "/api/auth/register/",
+  authForgotPassword: "/api/auth/forgot-password/",
+  authResetPassword: "/api/auth/reset-password/",
   authLogout: "/api/auth/logout/",
   authMe: "/api/auth/me/",
+  meCourseEnrollments: "/api/me/course-enrollments/",
   wallet: "/api/wallet/",
   walletTransactions: "/api/wallet/transactions/",
   walletTopUp: "/api/wallet/top-up/",
@@ -59,6 +74,12 @@ export const endpoints = {
   manageCourseEpisodes: (slug: string) => `/api/manage/courses/${encodeSlug(slug)}/episodes/`,
   manageCourseEpisode: (courseSlug: string, episodeSlug: string) =>
     `/api/manage/courses/${encodeSlug(courseSlug)}/episodes/${encodeSlug(episodeSlug)}/`,
+  manageCourseLessons: (slug: string) => `/api/manage/courses/${encodeSlug(slug)}/lessons/`,
+  manageCourseLesson: (courseSlug: string, lessonSlug: string) =>
+    `/api/manage/courses/${encodeSlug(courseSlug)}/lessons/${encodeSlug(lessonSlug)}/`,
+  manageLessonQuiz: (courseSlug: string, lessonSlug: string) =>
+    `/api/manage/courses/${encodeSlug(courseSlug)}/lessons/${encodeSlug(lessonSlug)}/quiz/`,
+  manageCourseEnrollments: (slug: string) => `/api/manage/courses/${encodeSlug(slug)}/enrollments/`,
 } as const;
 
 /** Detail pages — short ISR; paired with React cache() in server-cache.ts */

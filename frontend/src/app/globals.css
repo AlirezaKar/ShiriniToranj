@@ -143,3 +143,10 @@ h6 {
   background: var(--muted);
   border-radius: 0.5rem;
 }
+
+/* Native selects respect theme in light and dark mode */
+select.select-themed,
+select.select-themed option {
+  background-color: var(--background);
+  color: var(--foreground);
+}

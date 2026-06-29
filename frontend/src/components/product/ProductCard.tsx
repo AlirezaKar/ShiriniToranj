@@ -24,7 +24,7 @@ export function ProductCard({
 
   return (
     <article
-      className={`group h-full min-w-0 rounded-xl border border-border bg-background p-3 transition hover:shadow-md ${className}`}
+      className={`group h-full min-w-0 rounded-xl border border-border bg-background p-2 transition hover:shadow-md xs:p-3 ${className}`}
     >
       <Link href={href} className="block">
         <div className="relative aspect-square overflow-hidden rounded-lg bg-muted">
@@ -48,7 +48,7 @@ export function ProductCard({
             </div>
           )}
         </div>
-        <h3 className="mt-3 line-clamp-2 text-sm font-medium">
+        <h3 className="mt-2 line-clamp-2 text-xs font-medium xs:mt-3 xs:text-sm">
           {product.title}
         </h3>
         <div className="mt-1 flex flex-wrap items-center gap-2">

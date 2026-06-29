@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { DashboardCourseCard } from "@/components/courses/DashboardCourseCard";
 import { useAuth } from "@/context/AuthContext";
 import { fetchCourses, fetchMyCourseReview } from "@/lib/api/courses";
@@ -20,10 +20,19 @@ type Props = {
 };
 
 export default function CoursesPageClient({ initialCourses }: Props) {
-  const { token } = useAuth();
+  const router = useRouter();
+  const routerRef = useRef(router);
+  routerRef.current = router;
+
+  const { token, loading: authLoading } = useAuth();
   const searchParams = useSearchParams();
   const paymentHandled = useRef(false);
-  const [tab, setTab] = useState<Tab>("all");
+
+  const tab: Tab = searchParams.get("tab") === "mine" ? "mine" : "all";
+  const payment = searchParams.get("payment");
+  const paymentCourseSlug = searchParams.get("course");
+  const paymentRef = searchParams.get("ref");
+
   const [courses, setCourses] = useState<CourseListItem[]>(
     initialCourses.map((c) => ({ ...c, is_enrolled: c.is_enrolled ?? false })),
   );
@@ -36,41 +45,57 @@ export default function CoursesPageClient({ initialCourses }: Props) {
   const [paymentNotice, setPaymentNotice] = useState("");
   const [paymentNoticeTone, setPaymentNoticeTone] = useState<"success" | "error" | "info">("info");
 
-  useEffect(() => {
-    fetchCourses(48, token)
-      .then((data) => setCourses(data.map((c) => ({ ...c, is_enrolled: c.is_enrolled ?? false }))))
-      .catch(() => {});
-  }, [token]);
+  const setTabAndUrl = useCallback((nextTab: Tab) => {
+    const nextUrl = nextTab === "mine" ? `${routes.courses}?tab=mine` : routes.courses;
+    routerRef.current.replace(nextUrl, { scroll: false });
+  }, []);
 
   useEffect(() => {
-    const payment = searchParams.get("payment");
+    if (authLoading) return;
+
+    let cancelled = false;
+    fetchCourses(48, token)
+      .then((data) => {
+        if (!cancelled) {
+          setCourses(data.map((c) => ({ ...c, is_enrolled: c.is_enrolled ?? false })));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [token, authLoading]);
+
+  useEffect(() => {
     if (!payment || paymentHandled.current) return;
 
     paymentHandled.current = true;
-    const courseSlug = searchParams.get("course");
-    const ref = searchParams.get("ref");
     window.history.replaceState(null, "", routes.courses);
+
+    let cancelled = false;
 
     if (payment === "success") {
       setPaymentNoticeTone("success");
       setPaymentNotice(
-        ref
-          ? fa.courses.dashboard.paymentSuccessRef(ref)
+        paymentRef
+          ? fa.courses.dashboard.paymentSuccessRef(paymentRef)
           : fa.courses.dashboard.paymentSuccess,
       );
-      if (courseSlug) {
+      if (paymentCourseSlug) {
         setCourses((prev) =>
           prev.map((course) =>
-            course.slug === courseSlug ? { ...course, is_enrolled: true } : course,
+            course.slug === paymentCourseSlug ? { ...course, is_enrolled: true } : course,
           ),
         );
-        setTab("mine");
+        routerRef.current.replace(`${routes.courses}?tab=mine`, { scroll: false });
       }
       if (token) {
         fetchCourses(48, token)
-          .then((data) =>
-            setCourses(data.map((c) => ({ ...c, is_enrolled: c.is_enrolled ?? false }))),
-          )
+          .then((data) => {
+            if (!cancelled) {
+              setCourses(data.map((c) => ({ ...c, is_enrolled: c.is_enrolled ?? false })));
+            }
+          })
           .catch(() => {});
       }
     } else if (payment === "canceled") {
@@ -83,7 +108,11 @@ export default function CoursesPageClient({ initialCourses }: Props) {
       setPaymentNoticeTone("error");
       setPaymentNotice(fa.courses.dashboard.paymentInvalid);
     }
-  }, [searchParams, token]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [payment, paymentCourseSlug, paymentRef, token]);
 
   useEffect(() => {
     function onProgressUpdate() {
@@ -130,7 +159,7 @@ export default function CoursesPageClient({ initialCourses }: Props) {
       list = list.filter(
         (course) =>
           course.title.toLowerCase().includes(q) ||
-          course.instructor_name.toLowerCase().includes(q),
+          (course.instructor?.display_name ?? course.instructor_name).toLowerCase().includes(q),
       );
     }
 
@@ -165,6 +194,7 @@ export default function CoursesPageClient({ initialCourses }: Props) {
         course.slug === slug ? { ...course, is_enrolled: true } : course,
       ),
     );
+    setTabAndUrl("mine");
   }
 
   return (
@@ -175,10 +205,10 @@ export default function CoursesPageClient({ initialCourses }: Props) {
       </div>
 
       <div className="mb-6 flex flex-wrap gap-2">
-        <TabButton active={tab === "mine"} onClick={() => setTab("mine")}>
+        <TabButton active={tab === "mine"} onClick={() => setTabAndUrl("mine")}>
           {fa.courses.dashboard.myCourses}
         </TabButton>
-        <TabButton active={tab === "all"} onClick={() => setTab("all")}>
+        <TabButton active={tab === "all"} onClick={() => setTabAndUrl("all")}>
           {fa.courses.dashboard.allCourses}
         </TabButton>
       </div>
@@ -251,7 +281,7 @@ export default function CoursesPageClient({ initialCourses }: Props) {
           {tab === "mine" ? (
             <button
               type="button"
-              onClick={() => setTab("all")}
+              onClick={() => setTabAndUrl("all")}
               className="mt-4 text-sm text-primary hover:underline"
             >
               {fa.courses.dashboard.browseAll}

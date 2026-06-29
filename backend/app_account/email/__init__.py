@@ -1,0 +1,3 @@
+from app_account.email.mock import send_password_reset_email
+
+__all__ = ["send_password_reset_email"]

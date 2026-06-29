@@ -110,12 +110,73 @@ export type Tutorial = {
   created_at: string;
 };
 
+export type SocialLink = {
+  platform: string;
+  url: string;
+};
+
+export type InstructorBrief = {
+  id: number;
+  username: string;
+  display_name: string;
+  biography: string;
+  avatar: string | null;
+};
+
+export type InstructorProfile = InstructorBrief & {
+  first_name: string;
+  last_name: string;
+  cover_image: string | null;
+  social_links: SocialLink[];
+  course_count: number;
+  student_count: number;
+  courses?: CourseListItem[];
+};
+
+export type CourseLesson = {
+  id: number;
+  title: string;
+  slug: string;
+  order: number;
+  description: string;
+  episodes: CourseEpisode[];
+  has_quiz: boolean;
+};
+
+export type QuizChoice = {
+  id: number;
+  text: string;
+};
+
+export type QuizQuestion = {
+  id: number;
+  text: string;
+  order: number;
+  choices: QuizChoice[];
+};
+
+export type CourseQuiz = {
+  id: number;
+  title: string;
+  passing_score: number;
+  questions: QuizQuestion[];
+};
+
+export type QuizAttempt = {
+  id: number;
+  score: number;
+  passed: boolean;
+  submitted_at: string;
+};
+
 export type CourseEpisode = {
   id: number;
   title: string;
   slug: string;
   order: number;
-  video_url: string;
+  can_watch: boolean;
+  video_url: string | null;
+  video_download_url: string | null;
   duration_minutes: number;
   is_preview: boolean;
   description: string;
@@ -126,16 +187,22 @@ export type CourseListItem = {
   title: string;
   slug: string;
   description: string;
+  instructor: InstructorBrief | null;
   instructor_name: string;
   thumbnail: string | null;
   level: string;
   level_label: string;
   is_free: boolean;
   price: number | null;
+  allow_video_download: boolean;
   episode_count: number;
+  lesson_count?: number;
   total_duration_minutes: number;
   first_episode_slug: string | null;
   is_enrolled: boolean;
+  average_rating: number | null;
+  review_count: number;
+  enrollment_count: number;
   created_at: string;
 };
 
@@ -155,12 +222,81 @@ export type CourseFile = {
   filename: string;
   content_type: string;
   order: number;
+  episode_slug: string | null;
   created_at: string;
 };
 
 export type CourseDetail = CourseListItem & {
-  episodes: CourseEpisode[];
+  lessons: CourseLesson[];
+  reviews?: CourseReview[];
+  /** @deprecated Legacy API — use lessons[].episodes */
+  episodes?: CourseEpisode[];
 };
+
+/** Ensure lessons[] exists (handles stale cache / legacy API with top-level episodes). */
+export function normalizeCourseDetail(
+  course: CourseDetail & { episodes?: CourseEpisode[] },
+): CourseDetail {
+  if (Array.isArray(course.lessons)) {
+    return {
+      ...course,
+      lessons: course.lessons.map((lesson) => ({
+        ...lesson,
+        episodes: lesson.episodes ?? [],
+      })),
+    };
+  }
+  if (Array.isArray(course.episodes) && course.episodes.length > 0) {
+    return {
+      ...course,
+      lessons: [
+        {
+          id: 0,
+          title: "فصل اول",
+          slug: "chapter-1",
+          order: 0,
+          description: "",
+          episodes: course.episodes,
+          has_quiz: false,
+        },
+      ],
+    };
+  }
+  return { ...course, lessons: [] };
+}
+
+/** Flat episode list across all lessons (UI helper). */
+export function flattenCourseEpisodes(
+  course: Pick<CourseDetail, "lessons"> & { episodes?: CourseEpisode[] },
+): CourseEpisode[] {
+  const normalized = normalizeCourseDetail(course as CourseDetail);
+  return normalized.lessons.flatMap((lesson) => lesson.episodes ?? []);
+}
+
+/** First episode slug suitable for the watch player. */
+export function getDefaultWatchEpisodeSlug(
+  course: Pick<CourseDetail, "lessons" | "first_episode_slug"> & { episodes?: CourseEpisode[] },
+): string | null {
+  const episodes = flattenCourseEpisodes(course);
+  const watchable = episodes.find((episode) => episode.can_watch);
+  if (watchable) return watchable.slug;
+  if (episodes[0]) return episodes[0].slug;
+  return course.first_episode_slug ?? null;
+}
+
+export function findCourseEpisode(
+  course: Pick<CourseDetail, "lessons"> & { episodes?: CourseEpisode[] },
+  episodeSlug: string,
+): CourseEpisode | null {
+  return flattenCourseEpisodes(course).find((episode) => episode.slug === episodeSlug) ?? null;
+}
+
+/** Strip HTML for short intro excerpts. */
+export function courseDescriptionExcerpt(html: string, maxLength = 160): string {
+  const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  if (text.length <= maxLength) return text;
+  return `${text.slice(0, maxLength).trim()}…`;
+}
 
 export type Wallet = {
   balance: number;

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { getStoredToken, useAuth } from "@/context/AuthContext";
 import { SuperuserGuard } from "@/components/manage/SuperuserGuard";
 import { ManageLayout } from "@/components/manage/ManageLayout";
-import { ManageCourseEpisodesEditor } from "@/components/manage/courses/ManageCourseEpisodesEditor";
+import { ManageCourseLessonsEditor } from "@/components/manage/courses/ManageCourseLessonsEditor";
 import { ManageFormActions } from "@/components/manage/forms/ManageFormActions";
 import {
   ManageCheckbox,
@@ -23,11 +23,12 @@ import {
   uploadManageImage,
   uploadManageVideo,
 } from "@/lib/api/manage";
+import { fetchInstructorUserOptions } from "@/lib/api/instructors";
 import { normalizeSlugParam } from "@/lib/constants/config";
 import { manageCancelRoute } from "@/lib/constants/manage";
 import { fa } from "@/lib/i18n/fa";
 import { routes } from "@/lib/constants/routes";
-import type { ManageCourseEpisode } from "@/types/manage";
+import type { ManageCourseLesson } from "@/types/manage";
 
 type Props = {
   title: string;
@@ -37,10 +38,13 @@ type Props = {
 
 export function ManageCourseFormClient({ title, mode, slug: initialSlug }: Props) {
   const router = useRouter();
-  const { token, loading: authLoading } = useAuth();
+  const { token, loading: authLoading, user } = useAuth();
   const slugParam = initialSlug ? normalizeSlugParam(initialSlug) : "";
   const [courseSlug, setCourseSlug] = useState(slugParam);
-  const [episodes, setEpisodes] = useState<ManageCourseEpisode[]>([]);
+  const [lessons, setLessons] = useState<ManageCourseLesson[]>([]);
+  const [instructorOptions, setInstructorOptions] = useState<
+    { id: number; username: string; display_name: string }[]
+  >([]);
   const [loading, setLoading] = useState(mode === "edit");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -51,10 +55,11 @@ export function ManageCourseFormClient({ title, mode, slug: initialSlug }: Props
   const [courseTitle, setCourseTitle] = useState("");
   const [slug, setSlug] = useState("");
   const [description, setDescription] = useState("");
-  const [instructorName, setInstructorName] = useState("تیم آموزش");
+  const [instructorId, setInstructorId] = useState<string>("");
   const [level, setLevel] = useState("beginner");
   const [isFree, setIsFree] = useState(false);
   const [price, setPrice] = useState<number | "">("");
+  const [allowVideoDownload, setAllowVideoDownload] = useState(false);
   const [isPublished, setIsPublished] = useState(true);
 
   const uploadEditorImage = useCallback(
@@ -72,6 +77,13 @@ export function ManageCourseFormClient({ title, mode, slug: initialSlug }: Props
     },
     [token],
   );
+
+  useEffect(() => {
+    if (authLoading || !token) return;
+    void fetchInstructorUserOptions(token)
+      .then(setInstructorOptions)
+      .catch(() => undefined);
+  }, [authLoading, token]);
 
   useEffect(() => {
     if (authLoading || mode !== "edit" || !slugParam) {
@@ -94,13 +106,14 @@ export function ManageCourseFormClient({ title, mode, slug: initialSlug }: Props
         setCourseTitle(course.title);
         setSlug(course.slug);
         setDescription(course.description);
-        setInstructorName(course.instructor_name);
+        setInstructorId(course.instructor_id != null ? String(course.instructor_id) : "");
         setLevel(course.level);
         setIsFree(course.is_free);
         setPrice(course.price ?? "");
+        setAllowVideoDownload(course.allow_video_download ?? false);
         setIsPublished(course.is_published);
         setThumbnailUrl(course.thumbnail_url);
-        setEpisodes(course.episodes ?? []);
+        setLessons(course.lessons ?? []);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -116,6 +129,11 @@ export function ManageCourseFormClient({ title, mode, slug: initialSlug }: Props
     };
   }, [authLoading, token, mode, slugParam]);
 
+  useEffect(() => {
+    if (instructorId || !user?.id) return;
+    setInstructorId(String(user.id));
+  }, [instructorId, user?.id]);
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!token) return;
@@ -126,10 +144,11 @@ export function ManageCourseFormClient({ title, mode, slug: initialSlug }: Props
       title: courseTitle.trim(),
       slug: slug.trim() || undefined,
       description,
-      instructor_name: instructorName.trim(),
+      instructor_id: instructorId ? Number(instructorId) : null,
       level,
       is_free: isFree,
       price: isFree ? null : price === "" ? null : price,
+      allow_video_download: allowVideoDownload,
       is_published: isPublished,
     };
 
@@ -155,7 +174,7 @@ export function ManageCourseFormClient({ title, mode, slug: initialSlug }: Props
       setCourseSlug(saved.slug);
       setSlug(saved.slug);
       setThumbnailUrl(saved.thumbnail_url);
-      setEpisodes(saved.episodes ?? []);
+      setLessons(saved.lessons ?? []);
       setThumbnailFile(null);
       setMessage(fa.manage.forms.saveSuccess);
       setMessageTone("success");
@@ -198,11 +217,15 @@ export function ManageCourseFormClient({ title, mode, slug: initialSlug }: Props
               hint={fa.manage.forms.slugHint}
               dir="ltr"
             />
-            <ManageTextInput
+            <ManageSelect
               id="course-instructor"
               label={fa.manage.forms.instructor}
-              value={instructorName}
-              onChange={setInstructorName}
+              value={instructorId}
+              onChange={setInstructorId}
+              options={instructorOptions.map((option) => ({
+                value: String(option.id),
+                label: option.display_name,
+              }))}
             />
             <ManageSelect
               id="course-level"
@@ -248,6 +271,12 @@ export function ManageCourseFormClient({ title, mode, slug: initialSlug }: Props
               checked={isPublished}
               onChange={setIsPublished}
             />
+            <ManageCheckbox
+              id="course-allow-download"
+              label={fa.courses.downloadVideo}
+              checked={allowVideoDownload}
+              onChange={setAllowVideoDownload}
+            />
           </ManageFormSection>
 
           <ManageFormSection title={fa.manage.forms.content} description={fa.manage.forms.richTextHint}>
@@ -263,11 +292,11 @@ export function ManageCourseFormClient({ title, mode, slug: initialSlug }: Props
           </ManageFormSection>
 
           {courseSlug && token ? (
-            <ManageCourseEpisodesEditor
+            <ManageCourseLessonsEditor
               courseSlug={courseSlug}
               token={token}
-              episodes={episodes}
-              onChange={setEpisodes}
+              lessons={lessons}
+              onChange={setLessons}
               onUploadVideo={uploadVideo}
             />
           ) : (

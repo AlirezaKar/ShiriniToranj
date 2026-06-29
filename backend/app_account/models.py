@@ -49,6 +49,25 @@ class User(AbstractUser):
         blank=True,
         unique=True,
     )
+    biography = models.TextField(_("بیوگرافی مدرس"), blank=True)
+    social_links = models.JSONField(
+        _("شبکه‌های اجتماعی"),
+        default=list,
+        blank=True,
+        help_text=_('لیستی از {"platform": "linkedin", "url": "..."}'),
+    )
+    avatar = models.ImageField(
+        _("تصویر پروفایل"),
+        upload_to="accounts/avatars/",
+        null=True,
+        blank=True,
+    )
+    cover_image = models.ImageField(
+        _("تصویر کاور"),
+        upload_to="accounts/covers/",
+        null=True,
+        blank=True,
+    )
 
     USERNAME_FIELD = "username"
     REQUIRED_FIELDS = ["first_name", "last_name"]
@@ -68,6 +87,19 @@ class User(AbstractUser):
 
     def requires_login_otp(self) -> bool:
         return not (self.is_staff or self.is_superuser)
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        from config.utils.images import convert_model_image_fields
+
+        updated = convert_model_image_fields(self, "avatar", "cover_image")
+        if updated:
+            super().save(update_fields=updated)
+
+    @property
+    def display_name(self) -> str:
+        name = self.get_full_name().strip()
+        return name or self.username
 
 
 class LoginOtpChallenge(models.Model):
@@ -94,6 +126,32 @@ class LoginOtpChallenge(models.Model):
 
     def __str__(self) -> str:
         return f"OTP {self.user_id} ({self.id})"
+
+
+class PasswordResetChallenge(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        User,
+        verbose_name=_("کاربر"),
+        on_delete=models.CASCADE,
+        related_name="password_reset_challenges",
+    )
+    code_hash = models.CharField(_("هش کد"), max_length=128)
+    expires_at = models.DateTimeField(_("انقضا"))
+    attempts = models.PositiveSmallIntegerField(_("تلاش‌ها"), default=0)
+    consumed_at = models.DateTimeField(_("مصرف‌شده در"), null=True, blank=True)
+    created_at = models.DateTimeField(_("تاریخ ایجاد"), auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("چالش بازیابی رمز")
+        verbose_name_plural = _("چالش‌های بازیابی رمز")
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "-created_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"Reset {self.user_id} ({self.id})"
 
 
 class Address(models.Model):

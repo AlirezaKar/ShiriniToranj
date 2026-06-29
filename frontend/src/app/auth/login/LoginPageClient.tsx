@@ -28,6 +28,7 @@ export default function LoginPageClient() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const nextPath = safeNextPath(searchParams.get("next"));
+  const resetSuccess = searchParams.get("reset") === "success";
   const redirectGuard = useRef<string | null>(null);
 
   const [step, setStep] = useState<"credentials" | "otp">("credentials");
@@ -207,6 +208,12 @@ export default function LoginPageClient() {
         {fa.auth.loginSubtitle} {fa.auth.demoHint}
       </p>
 
+      {resetSuccess ? (
+        <p className="mt-4 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm text-primary">
+          {fa.auth.resetSuccess}
+        </p>
+      ) : null}
+
       <form onSubmit={handleCredentialsSubmit} className="mt-8 space-y-4" noValidate>
         <div>
           <label htmlFor="login-username" className="text-sm font-medium">
@@ -236,6 +243,11 @@ export default function LoginPageClient() {
             autoComplete="current-password"
             disabled={busy}
           />
+          <p className="mt-2 text-left text-sm">
+            <Link href={routes.forgotPassword} className="text-primary hover:underline">
+              {fa.auth.forgotPassword}
+            </Link>
+          </p>
         </div>
 
         {error ? <p className="text-sm text-sale">{error}</p> : null}

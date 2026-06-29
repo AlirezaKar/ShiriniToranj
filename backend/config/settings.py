@@ -202,8 +202,10 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/6.0/topics/i18n/
 
-LANGUAGE_CODE = "fa"
+LANGUAGE_CODE = "fa-IR"
 
+import locale
+locale.setlocale(locale.LC_ALL, "fa_IR.UTF-8")
 TIME_ZONE = "Asia/Tehran"
 
 USE_I18N = True
@@ -280,6 +282,8 @@ PAYMENT_GATEWAY_MOCK = os.environ.get("PAYMENT_GATEWAY_MOCK", "true").lower() in
 
 # SMS OTP (mock logs codes to server console when DEBUG)
 SMS_GATEWAY_MOCK = os.environ.get("SMS_GATEWAY_MOCK", "true").lower() in ("1", "true", "yes")
+# Password reset email (mock logs codes to server console when DEBUG)
+EMAIL_GATEWAY_MOCK = os.environ.get("EMAIL_GATEWAY_MOCK", "true").lower() in ("1", "true", "yes")
 KAVENEGAR_API_KEY = os.environ.get("KAVENEGAR_API_KEY", "")
 KAVENEGAR_OTP_TEMPLATE = os.environ.get("KAVENEGAR_OTP_TEMPLATE", "verify")
 
@@ -295,11 +299,11 @@ EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "true").lower() in ("1", "true", "yes")
 DEFAULT_FROM_EMAIL = os.environ.get(
     "DEFAULT_FROM_EMAIL",
-    "فروشگاه شیرینی <noreply@example.com>",
+    "شیرینی ترنج <noreply@example.com>",
 )
 
-SHOP_NAME = os.environ.get("SHOP_NAME", "فروشگاه شیرینی")
-SHOP_SUPPORT_EMAIL = os.environ.get("SHOP_SUPPORT_EMAIL", "info@sweets-shop.example")
+SHOP_NAME = os.environ.get("SHOP_NAME", "شیرینی ترنج")
+SHOP_SUPPORT_EMAIL = os.environ.get("SHOP_SUPPORT_EMAIL", "info@shirinitoranj.com")
 SHOP_SUPPORT_PHONE = os.environ.get("SHOP_SUPPORT_PHONE", "09106165392")
 SHOP_SUPPORT_ADDRESS = os.environ.get(
     "SHOP_SUPPORT_ADDRESS",

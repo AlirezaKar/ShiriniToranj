@@ -7,7 +7,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from app_content.models import BlogPost, Course, CourseEpisode, Tutorial
+from app_content.models import BlogPost, Course, CourseEpisode, CourseLesson, CourseQuiz, QuizChoice, QuizQuestion, Tutorial
 from app_main.permissions import IsSuperUser
 from app_product.models import Category, Product, ProductImage, ProductWeightOption
 from app_product.serializers import ProductImageSerializer
@@ -16,6 +16,8 @@ from app_manage.serializers import (
     ManageBlogSerializer,
     ManageCategorySerializer,
     ManageCourseEpisodeSerializer,
+    ManageCourseLessonSerializer,
+    ManageCourseQuizSerializer,
     ManageCourseSerializer,
     ManageProductImageWriteSerializer,
     ManageProductSerializer,
@@ -284,7 +286,7 @@ class ManageCourseListCreateView(ListCreateAPIView):
     permission_classes = [IsSuperUser]
     serializer_class = ManageCourseSerializer
     parser_classes = [JSONParser, MultiPartParser, FormParser]
-    queryset = Course.objects.prefetch_related("episodes").order_by("-created_at")
+    queryset = Course.objects.prefetch_related("lessons__episodes").order_by("-created_at")
     pagination_class = None
 
 
@@ -292,7 +294,7 @@ class ManageCourseDetailView(RetrieveUpdateDestroyAPIView):
     permission_classes = [IsSuperUser]
     serializer_class = ManageCourseSerializer
     parser_classes = [JSONParser, MultiPartParser, FormParser]
-    queryset = Course.objects.prefetch_related("episodes")
+    queryset = Course.objects.prefetch_related("lessons__episodes").order_by("-created_at")
     lookup_field = "slug"
 
 
@@ -301,22 +303,139 @@ class ManageCourseEpisodeListCreateView(APIView):
 
     def get(self, request, slug: str):
         course = get_object_or_404(Course, slug=slug)
-        episodes = ManageCourseEpisodeSerializer(
-            course.episodes.order_by("order", "id"),
+        lesson_slug = request.query_params.get("lesson", "").strip()
+        episodes = course.episodes.select_related("lesson").order_by("lesson__order", "order", "id")
+        if lesson_slug:
+            episodes = episodes.filter(lesson__slug=lesson_slug)
+        data = ManageCourseEpisodeSerializer(
+            episodes,
             many=True,
             context={"request": request, "course": course},
         )
-        return Response({"episodes": episodes.data})
+        return Response({"episodes": data.data})
 
     def post(self, request, slug: str):
         course = get_object_or_404(Course, slug=slug)
+        lesson_id = request.data.get("lesson_id")
+        lesson = None
+        if lesson_id:
+            lesson = get_object_or_404(CourseLesson, pk=lesson_id, course=course)
+        else:
+            lesson = course.lessons.order_by("order", "id").first()
+            if not lesson:
+                lesson = CourseLesson.objects.create(
+                    course=course,
+                    title="فصل اول",
+                    slug="lesson-1",
+                    order=0,
+                )
         serializer = ManageCourseEpisodeSerializer(data=request.data, context={"request": request, "course": course})
         serializer.is_valid(raise_exception=True)
-        episode = serializer.save(course=course)
+        episode = serializer.save(course=course, lesson=lesson)
         return Response(
             ManageCourseEpisodeSerializer(episode, context={"request": request, "course": course}).data,
             status=status.HTTP_201_CREATED,
         )
+
+
+class ManageCourseLessonListCreateView(APIView):
+    permission_classes = [IsSuperUser]
+
+    def get(self, request, slug: str):
+        course = get_object_or_404(Course, slug=slug)
+        lessons = ManageCourseLessonSerializer(
+            course.lessons.prefetch_related("episodes").order_by("order", "id"),
+            many=True,
+            context={"request": request, "course": course},
+        )
+        return Response({"lessons": lessons.data})
+
+    def post(self, request, slug: str):
+        course = get_object_or_404(Course, slug=slug)
+        serializer = ManageCourseLessonSerializer(data=request.data, context={"request": request, "course": course})
+        serializer.is_valid(raise_exception=True)
+        lesson = serializer.save(course=course)
+        return Response(
+            ManageCourseLessonSerializer(lesson, context={"request": request, "course": course}).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ManageCourseLessonDetailView(APIView):
+    permission_classes = [IsSuperUser]
+
+    def patch(self, request, slug: str, lesson_slug: str):
+        course = get_object_or_404(Course, slug=slug)
+        lesson = get_object_or_404(CourseLesson, course=course, slug=lesson_slug)
+        serializer = ManageCourseLessonSerializer(
+            lesson,
+            data=request.data,
+            partial=True,
+            context={"request": request, "course": course},
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(ManageCourseLessonSerializer(lesson, context={"request": request, "course": course}).data)
+
+    def delete(self, request, slug: str, lesson_slug: str):
+        course = get_object_or_404(Course, slug=slug)
+        lesson = get_object_or_404(CourseLesson, course=course, slug=lesson_slug)
+        if course.lessons.count() <= 1:
+            return Response({"detail": "حداقل یک فصل برای دوره لازم است."}, status=status.HTTP_400_BAD_REQUEST)
+        lesson.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ManageLessonQuizView(APIView):
+    permission_classes = [IsSuperUser]
+
+    def get(self, request, slug: str, lesson_slug: str):
+        course = get_object_or_404(Course, slug=slug)
+        lesson = get_object_or_404(CourseLesson, course=course, slug=lesson_slug)
+        quiz = CourseQuiz.objects.filter(lesson=lesson).prefetch_related("questions__choices").first()
+        if not quiz:
+            return Response({"quiz": None})
+        return Response({"quiz": ManageCourseQuizSerializer(quiz).data})
+
+    def put(self, request, slug: str, lesson_slug: str):
+        course = get_object_or_404(Course, slug=slug)
+        lesson = get_object_or_404(CourseLesson, course=course, slug=lesson_slug)
+        quiz, _ = CourseQuiz.objects.get_or_create(
+            lesson=lesson,
+            defaults={"title": f"آزمون {lesson.title}", "passing_score": 70},
+        )
+        title = request.data.get("title")
+        passing_score = request.data.get("passing_score")
+        if title is not None:
+            quiz.title = title
+        if passing_score is not None:
+            quiz.passing_score = int(passing_score)
+        quiz.save()
+
+        questions_data = request.data.get("questions")
+        if questions_data is not None:
+            quiz.questions.all().delete()
+            for q_index, q_item in enumerate(questions_data):
+                question = QuizQuestion.objects.create(
+                    quiz=quiz,
+                    text=q_item.get("text", "").strip(),
+                    order=q_item.get("order", q_index),
+                )
+                for choice_item in q_item.get("choices") or []:
+                    QuizChoice.objects.create(
+                        question=question,
+                        text=choice_item.get("text", "").strip(),
+                        is_correct=bool(choice_item.get("is_correct")),
+                    )
+
+        quiz = CourseQuiz.objects.filter(pk=quiz.pk).prefetch_related("questions__choices").first()
+        return Response({"quiz": ManageCourseQuizSerializer(quiz).data})
+
+    def delete(self, request, slug: str, lesson_slug: str):
+        course = get_object_or_404(Course, slug=slug)
+        lesson = get_object_or_404(CourseLesson, course=course, slug=lesson_slug)
+        CourseQuiz.objects.filter(lesson=lesson).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class ManageCourseEpisodeDetailView(APIView):

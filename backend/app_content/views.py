@@ -1,7 +1,7 @@
-from django.db.models import Count, Exists, OuterRef, Prefetch, Q, Subquery, Sum, Value
+from django.db.models import Avg, Count, Exists, OuterRef, Prefetch, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.db import transaction
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.views import View
 from rest_framework import permissions, status
 from rest_framework.generics import ListAPIView, RetrieveAPIView
@@ -16,8 +16,13 @@ from app_content.models import (
     CourseEnrollment,
     CourseEpisode,
     CourseFile,
+    CourseLesson,
     CoursePurchase,
+    CourseQuiz,
     CourseReview,
+    QuizAttempt,
+    QuizChoice,
+    QuizQuestion,
     Tutorial,
 )
 from app_content.serializers import (
@@ -28,8 +33,10 @@ from app_content.serializers import (
     CourseDetailSerializer,
     CourseFileSerializer,
     CourseListSerializer,
+    CourseQuizPublicSerializer,
     CourseReviewCreateSerializer,
     CourseReviewSerializer,
+    QuizAttemptSerializer,
     TutorialSerializer,
 )
 from config.utils.frontend import build_frontend_url, origin_from_request, store_payment_return_origin
@@ -132,19 +139,43 @@ class BlogCommentCreateView(APIView):
         )
 
 
-def published_courses_queryset(user=None, *, include_episodes: bool = False):
-    first_episode = CourseEpisode.objects.filter(course=OuterRef("pk")).order_by("order", "id")
+def published_courses_queryset(user=None, *, include_lessons: bool = False, include_reviews: bool = False):
+    first_episode = CourseEpisode.objects.filter(course=OuterRef("pk")).order_by(
+        "lesson__order", "lesson__id", "order", "id"
+    )
+    approved_reviews = Q(reviews__is_approved=True)
     qs = (
         Course.objects.filter(is_published=True)
+        .select_related("instructor")
         .annotate(
             episode_count=Count("episodes"),
+            lesson_count=Count("lessons", distinct=True),
             total_duration_minutes=Coalesce(Sum("episodes__duration_minutes"), Value(0)),
             first_episode_slug=Subquery(first_episode.values("slug")[:1]),
+            review_count=Count("reviews", filter=approved_reviews),
+            average_rating=Avg("reviews__rating", filter=approved_reviews),
+            enrollment_count=Count("enrollments", distinct=True),
         )
     )
-    if include_episodes:
+    if include_lessons:
         qs = qs.prefetch_related(
-            Prefetch("episodes", queryset=CourseEpisode.objects.order_by("order", "id"))
+            Prefetch(
+                "lessons",
+                queryset=CourseLesson.objects.order_by("order", "id").prefetch_related(
+                    Prefetch("episodes", queryset=CourseEpisode.objects.order_by("order", "id")),
+                    "quiz",
+                ),
+            )
+        )
+    if include_reviews:
+        qs = qs.prefetch_related(
+            Prefetch(
+                "reviews",
+                queryset=CourseReview.objects.filter(is_approved=True)
+                .select_related("user")
+                .order_by("-created_at"),
+                to_attr="_prefetched_reviews",
+            )
         )
     if user and user.is_authenticated:
         qs = qs.annotate(
@@ -160,7 +191,7 @@ class CourseListView(ListAPIView):
     pagination_class = StandardPagination
 
     def get_queryset(self):
-        return published_courses_queryset(self.request.user, include_episodes=False)
+        return published_courses_queryset(self.request.user)
 
 
 class CourseDetailView(RetrieveAPIView):
@@ -168,7 +199,7 @@ class CourseDetailView(RetrieveAPIView):
     lookup_field = "slug"
 
     def get_queryset(self):
-        return published_courses_queryset(self.request.user, include_episodes=True)
+        return published_courses_queryset(self.request.user, include_lessons=True, include_reviews=True)
 
 
 class CourseEnrollView(APIView):
@@ -329,13 +360,32 @@ class CoursePurchaseCallbackView(View):
             return redirect(build_frontend_url("/courses", payment="invalid"))
 
 
-class CourseReviewCreateView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+class CourseReviewListCreateView(APIView):
+    def get(self, request, slug):
+        reviews = (
+            CourseReview.objects.filter(course__slug=slug, course__is_published=True, is_approved=True)
+            .select_related("user", "course")
+            .order_by("-created_at")
+        )
+        paginator = StandardPagination()
+        page = paginator.paginate_queryset(reviews, request)
+        serializer = CourseReviewSerializer(page, many=True, context={"request": request})
+        return paginator.get_paginated_response(serializer.data)
 
     def post(self, request, slug):
+        if not request.user.is_authenticated:
+            return Response({"detail": "احراز هویت لازم است."}, status=status.HTTP_401_UNAUTHORIZED)
+
         course = Course.objects.filter(is_published=True, slug=slug).first()
         if not course:
             return Response({"detail": "دوره یافت نشد."}, status=status.HTTP_404_NOT_FOUND)
+
+        enrolled = CourseEnrollment.objects.filter(user=request.user, course=course).exists()
+        if not enrolled and not (request.user.is_staff or request.user.is_superuser):
+            return Response(
+                {"detail": "فقط دانشجویان دوره می‌توانند نظر ثبت کنند."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         if CourseReview.objects.filter(course=course, user=request.user).exists():
             return Response(
@@ -385,7 +435,11 @@ class CourseFileListView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        files = CourseFile.objects.filter(course=course, is_active=True).order_by("order", "id")
+        files = CourseFile.objects.filter(course=course, is_active=True).select_related("episode")
+        episode_slug = request.query_params.get("episode", "").strip()
+        if episode_slug:
+            files = files.filter(Q(episode__slug=episode_slug) | Q(episode__isnull=True))
+        files = files.order_by("order", "id")
         return Response(
             CourseFileSerializer(files, many=True, context={"request": request}).data
         )
@@ -405,6 +459,94 @@ class CourseMyReviewView(APIView):
         return Response(
             {"review": CourseReviewSerializer(review, context={"request": request}).data}
         )
+
+
+def _lesson_for_course(slug: str, lesson_slug: str) -> CourseLesson:
+    return get_object_or_404(
+        CourseLesson.objects.select_related("course"),
+        course__slug=slug,
+        course__is_published=True,
+        slug=lesson_slug,
+    )
+
+
+class LessonQuizView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, slug, lesson_slug):
+        lesson = _lesson_for_course(slug, lesson_slug)
+        enrolled = CourseEnrollment.objects.filter(user=request.user, course=lesson.course).exists()
+        if not enrolled and not (request.user.is_staff or request.user.is_superuser):
+            return Response({"detail": "برای مشاهده آزمون باید در دوره ثبت‌نام کنید."}, status=status.HTTP_403_FORBIDDEN)
+        quiz = get_object_or_404(
+            CourseQuiz.objects.prefetch_related(
+                Prefetch("questions", queryset=QuizQuestion.objects.order_by("order", "id").prefetch_related("choices"))
+            ),
+            lesson=lesson,
+        )
+        return Response(CourseQuizPublicSerializer(quiz).data)
+
+
+class LessonQuizSubmitView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, slug, lesson_slug):
+        lesson = _lesson_for_course(slug, lesson_slug)
+        enrolled = CourseEnrollment.objects.filter(user=request.user, course=lesson.course).exists()
+        if not enrolled and not (request.user.is_staff or request.user.is_superuser):
+            return Response({"detail": "برای شرکت در آزمون باید در دوره ثبت‌نام کنید."}, status=status.HTTP_403_FORBIDDEN)
+        quiz = get_object_or_404(CourseQuiz, lesson=lesson)
+        answers = request.data.get("answers") or []
+        if not isinstance(answers, list) or not answers:
+            return Response({"detail": "پاسخ‌ها ارسال نشده است."}, status=status.HTTP_400_BAD_REQUEST)
+
+        questions = list(quiz.questions.prefetch_related("choices").order_by("order", "id"))
+        if not questions:
+            return Response({"detail": "این آزمون سوالی ندارد."}, status=status.HTTP_400_BAD_REQUEST)
+
+        answer_map = {}
+        for item in answers:
+            if not isinstance(item, dict):
+                continue
+            qid = item.get("question_id")
+            cid = item.get("choice_id")
+            if qid and cid:
+                answer_map[int(qid)] = int(cid)
+
+        correct = 0
+        for question in questions:
+            chosen = answer_map.get(question.id)
+            if chosen and question.choices.filter(id=chosen, is_correct=True).exists():
+                correct += 1
+
+        score = round((correct / len(questions)) * 100)
+        passed = score >= quiz.passing_score
+        attempt = QuizAttempt.objects.create(
+            user=request.user,
+            quiz=quiz,
+            score=score,
+            passed=passed,
+        )
+        return Response(
+            {
+                "attempt": QuizAttemptSerializer(attempt).data,
+                "score": score,
+                "passed": passed,
+                "passing_score": quiz.passing_score,
+                "detail": "تبریک! در آزمون قبول شدید." if passed else "نمره شما کمتر از حد قبولی بود. دوباره تلاش کنید.",
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class LessonQuizAttemptsView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, slug, lesson_slug):
+        lesson = _lesson_for_course(slug, lesson_slug)
+        quiz = get_object_or_404(CourseQuiz, lesson=lesson)
+        attempts = QuizAttempt.objects.filter(user=request.user, quiz=quiz).order_by("-submitted_at")[:20]
+        return Response({"attempts": QuizAttemptSerializer(attempts, many=True).data})
 
 
 class TutorialListView(ListAPIView):

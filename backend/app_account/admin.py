@@ -49,6 +49,7 @@ class UserAdmin(BaseUserAdmin):
             _("اطلاعات شخصی"),
             {"fields": ("first_name", "last_name", "email", "phone_number", "national_id")},
         ),
+        (_("پروفایل مدرس"), {"fields": ("biography", "social_links", "avatar", "cover_image")}),
         (
             _("دسترسی"),
             {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")},

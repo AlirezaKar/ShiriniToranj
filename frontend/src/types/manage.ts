@@ -71,6 +71,7 @@ export type ManageTutorial = {
 
 export type ManageCourseEpisode = {
   id: number;
+  lesson_id?: number;
   title: string;
   slug: string;
   order: number;
@@ -80,19 +81,49 @@ export type ManageCourseEpisode = {
   description: string;
 };
 
+export type ManageCourseLesson = {
+  id: number;
+  title: string;
+  slug: string;
+  order: number;
+  description: string;
+  episodes: ManageCourseEpisode[];
+};
+
+export type ManageQuizChoice = {
+  id?: number;
+  text: string;
+  is_correct: boolean;
+};
+
+export type ManageQuizQuestion = {
+  id?: number;
+  text: string;
+  order: number;
+  choices: ManageQuizChoice[];
+};
+
+export type ManageCourseQuiz = {
+  id: number;
+  title: string;
+  passing_score: number;
+  questions: ManageQuizQuestion[];
+};
+
 export type ManageCourse = {
   id: number;
   title: string;
   slug: string;
   description: string;
-  instructor_name: string;
+  instructor_id: number | null;
   thumbnail_url: string | null;
   level: "beginner" | "intermediate" | "advanced";
   level_label: string;
   is_free: boolean;
   price: number | null;
+  allow_video_download?: boolean;
   is_published: boolean;
-  episodes: ManageCourseEpisode[];
+  lessons: ManageCourseLesson[];
   created_at: string;
 };
 

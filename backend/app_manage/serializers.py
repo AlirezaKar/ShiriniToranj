@@ -1,7 +1,8 @@
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from rest_framework import serializers
 
-from app_content.models import BlogPost, Course, CourseEpisode, Tutorial
+from app_content.models import BlogPost, Course, CourseEpisode, CourseLesson, CourseQuiz, QuizChoice, QuizQuestion, Tutorial
 from app_product.models import Category, Product, ProductImage, ProductWeightOption
 from app_product.serializers import ProductWeightOptionSerializer
 from app_product.serializers import ProductImageSerializer, absolute_media_url
@@ -237,13 +238,22 @@ class ManageTutorialSerializer(ManageMultipartSerializerMixin, serializers.Model
         return attrs
 
 
+User = get_user_model()
+
+
 class ManageCourseEpisodeSerializer(serializers.ModelSerializer):
     duration_minutes = serializers.IntegerField(read_only=True)
+    lesson_id = serializers.PrimaryKeyRelatedField(
+        queryset=CourseLesson.objects.all(),
+        source="lesson",
+        required=False,
+    )
 
     class Meta:
         model = CourseEpisode
         fields = (
             "id",
+            "lesson_id",
             "title",
             "slug",
             "order",
@@ -271,12 +281,68 @@ class ManageCourseEpisodeSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class ManageCourseLessonSerializer(serializers.ModelSerializer):
+    episodes = ManageCourseEpisodeSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = CourseLesson
+        fields = ("id", "title", "slug", "order", "description", "episodes")
+        read_only_fields = ("id", "episodes")
+
+    def validate(self, attrs):
+        title = attrs.get("title") or (self.instance.title if self.instance else "")
+        slug = attrs.get("slug") or (self.instance.slug if self.instance else "")
+        if not slug and title:
+            course = self.context.get("course") or (self.instance.course if self.instance else None)
+            if course:
+                base_slug = unique_slug(CourseLesson, title, max_length=280)
+                slug = base_slug
+                counter = 1
+                while CourseLesson.objects.filter(course=course, slug=slug).exists():
+                    suffix = f"-{counter}"
+                    slug = f"{base_slug[: 280 - len(suffix)]}{suffix}"
+                    counter += 1
+                attrs["slug"] = slug
+        return attrs
+
+
+class ManageQuizChoiceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = QuizChoice
+        fields = ("id", "text", "is_correct")
+        read_only_fields = ("id",)
+
+
+class ManageQuizQuestionSerializer(serializers.ModelSerializer):
+    choices = ManageQuizChoiceSerializer(many=True, required=False)
+
+    class Meta:
+        model = QuizQuestion
+        fields = ("id", "text", "order", "choices")
+        read_only_fields = ("id",)
+
+
+class ManageCourseQuizSerializer(serializers.ModelSerializer):
+    questions = ManageQuizQuestionSerializer(many=True, required=False)
+
+    class Meta:
+        model = CourseQuiz
+        fields = ("id", "title", "passing_score", "questions")
+        read_only_fields = ("id",)
+
+
 class ManageCourseSerializer(ManageMultipartSerializerMixin, serializers.ModelSerializer):
-    boolean_fields = ("is_free", "is_published")
+    boolean_fields = ("is_free", "is_published", "allow_video_download")
     thumbnail = serializers.ImageField(required=False, allow_null=True)
     thumbnail_url = serializers.SerializerMethodField()
-    episodes = ManageCourseEpisodeSerializer(many=True, read_only=True)
+    lessons = ManageCourseLessonSerializer(many=True, read_only=True)
     level_label = serializers.CharField(source="get_level_display", read_only=True)
+    instructor_id = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.filter(is_superuser=True),
+        source="instructor",
+        required=False,
+        allow_null=True,
+    )
 
     class Meta:
         model = Course
@@ -285,18 +351,19 @@ class ManageCourseSerializer(ManageMultipartSerializerMixin, serializers.ModelSe
             "title",
             "slug",
             "description",
-            "instructor_name",
+            "instructor_id",
             "thumbnail",
             "thumbnail_url",
             "level",
             "level_label",
             "is_free",
             "price",
+            "allow_video_download",
             "is_published",
-            "episodes",
+            "lessons",
             "created_at",
         )
-        read_only_fields = ("created_at", "thumbnail_url", "level_label", "episodes")
+        read_only_fields = ("created_at", "thumbnail_url", "level_label", "lessons")
 
     def get_thumbnail_url(self, obj: Course) -> str | None:
         return absolute_media_url(self.context.get("request"), obj.thumbnail)
@@ -317,4 +384,21 @@ class ManageCourseSerializer(ManageMultipartSerializerMixin, serializers.ModelSe
 
     @transaction.atomic
     def create(self, validated_data):
-        return super().create(validated_data)
+        request = self.context.get("request")
+        if not validated_data.get("instructor") and request and request.user.is_superuser:
+            validated_data["instructor"] = request.user
+        course = super().create(validated_data)
+        base_slug = unique_slug(CourseLesson, "فصل اول", max_length=280)
+        slug_val = base_slug
+        counter = 1
+        while CourseLesson.objects.filter(course=course, slug=slug_val).exists():
+            suffix = f"-{counter}"
+            slug_val = f"{base_slug[: 280 - len(suffix)]}{suffix}"
+            counter += 1
+        CourseLesson.objects.create(
+            course=course,
+            title="فصل اول",
+            slug=slug_val,
+            order=0,
+        )
+        return course

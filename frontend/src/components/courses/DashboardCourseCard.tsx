@@ -42,7 +42,7 @@ export function DashboardCourseCard({
 
   const continueSlug = getContinueEpisodeSlug(course.slug, course.first_episode_slug);
   const watchHref =
-    continueSlug != null
+    progressPercent > 0 && continueSlug != null
       ? routes.courseWatch(course.slug, continueSlug)
       : routes.course(course.slug);
   const completed = progressPercent >= 100;
@@ -113,7 +113,9 @@ export function DashboardCourseCard({
             >
               {course.title}
             </Link>
-            <p className="mt-1 text-sm text-muted-foreground">{course.instructor_name}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {course.instructor?.display_name ?? course.instructor_name}
+            </p>
           </div>
           <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-lg bg-muted sm:h-[4.5rem] sm:w-28">
             {course.thumbnail ? (

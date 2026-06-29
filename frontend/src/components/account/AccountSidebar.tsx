@@ -10,6 +10,7 @@ const baseNavItems = [
   { href: routes.profile, label: fa.profile.overview, icon: UserIcon },
   { href: routes.wallet, label: fa.profile.wallet, icon: WalletIcon },
   { href: routes.orders, label: fa.profile.orders, icon: OrdersIcon },
+  { href: `${routes.courses}?tab=mine`, label: fa.profile.myCourses, icon: MyCoursesIcon },
 ] as const;
 
 export function AccountSidebar() {
@@ -20,6 +21,7 @@ export function AccountSidebar() {
   const navItems = user?.is_superuser
     ? [
         ...baseNavItems,
+        { href: routes.profileInstructor, label: fa.profile.manageCourses, icon: CoursesIcon },
         { href: routes.profileBackup, label: fa.profile.backup, icon: BackupIcon },
       ]
     : [...baseNavItems];
@@ -47,7 +49,10 @@ export function AccountSidebar() {
         <ul className="p-2">
           {navItems.map((item) => {
             const { href, label, icon: Icon } = item;
-            const active = pathname === href;
+            const active =
+              pathname === href ||
+              (href === routes.profileInstructor && pathname.startsWith("/profile/instructor")) ||
+              (href === `${routes.courses}?tab=mine` && pathname === routes.courses);
 
             return (
               <li key={href}>
@@ -114,6 +119,23 @@ function OrdersIcon({ active = false }: { active?: boolean }) {
       <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
       <path d="M3 6h18" />
       <path d="M16 10a4 4 0 0 1-8 0" />
+    </svg>
+  );
+}
+
+function CoursesIcon({ active = false }: { active?: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className={active ? "text-primary" : "text-muted-foreground"} aria-hidden>
+      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+    </svg>
+  );
+}
+
+function MyCoursesIcon({ active = false }: { active?: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className={active ? "text-primary" : "text-muted-foreground"} aria-hidden>
+      <polygon points="5 3 19 12 5 21 5 3" />
     </svg>
   );
 }

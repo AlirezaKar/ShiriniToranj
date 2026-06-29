@@ -8,8 +8,13 @@ from app_content.models import (
     CourseEnrollment,
     CourseEpisode,
     CourseFile,
+    CourseLesson,
     CoursePurchase,
+    CourseQuiz,
     CourseReview,
+    QuizAttempt,
+    QuizChoice,
+    QuizQuestion,
     Tutorial,
 )
 
@@ -17,7 +22,7 @@ from app_content.models import (
 class CourseFileInline(admin.TabularInline):
     model = CourseFile
     extra = 1
-    fields = ("title", "file", "order", "is_active")
+    fields = ("title", "file", "episode", "order", "is_active")
     ordering = ("order",)
 
 
@@ -26,6 +31,38 @@ class CourseEpisodeInline(admin.TabularInline):
     extra = 1
     prepopulated_fields = {"slug": ("title",)}
     ordering = ("order",)
+    autocomplete_fields = ("lesson",)
+
+
+class CourseLessonInline(admin.TabularInline):
+    model = CourseLesson
+    extra = 0
+    prepopulated_fields = {"slug": ("title",)}
+    ordering = ("order",)
+
+
+@admin.register(Course)
+class CourseAdmin(admin.ModelAdmin):
+    list_display = (
+        "title",
+        "slug",
+        "instructor",
+        "level",
+        "is_free",
+        "price",
+        "allow_video_download",
+        "is_published",
+    )
+    prepopulated_fields = {"slug": ("title",)}
+    list_filter = ("is_free", "level", "is_published", "allow_video_download")
+    search_fields = ("title", "slug", "instructor__username")
+    autocomplete_fields = ("instructor",)
+    fieldsets = (
+        (None, {"fields": ("title", "slug", "description", "thumbnail", "level", "is_published")}),
+        (_("مدرس"), {"fields": ("instructor",)}),
+        (_("قیمت و دسترسی"), {"fields": ("is_free", "price", "allow_video_download")}),
+    )
+    inlines = [CourseLessonInline, CourseFileInline]
 
 
 @admin.register(BlogPost)
@@ -55,28 +92,41 @@ class BlogCommentAdmin(admin.ModelAdmin):
         return obj.text[:60] + ("…" if len(obj.text) > 60 else "")
 
 
-@admin.register(Course)
-class CourseAdmin(admin.ModelAdmin):
-    list_display = ("title", "slug", "instructor_name", "level", "is_free", "price", "is_published")
+@admin.register(CourseLesson)
+class CourseLessonAdmin(admin.ModelAdmin):
+    list_display = ("course", "title", "slug", "order")
     prepopulated_fields = {"slug": ("title",)}
-    list_filter = ("is_free", "level", "is_published")
-    search_fields = ("title", "slug", "instructor_name")
-    inlines = [CourseEpisodeInline, CourseFileInline]
+    search_fields = ("course__title", "title")
+    inlines = [CourseEpisodeInline]
 
 
 @admin.register(CourseFile)
 class CourseFileAdmin(admin.ModelAdmin):
-    list_display = ("course", "title", "original_filename", "order", "is_active", "created_at")
+    list_display = ("course", "episode", "title", "original_filename", "order", "is_active", "created_at")
     list_filter = ("is_active",)
     search_fields = ("course__title", "title", "original_filename")
+    autocomplete_fields = ("course", "episode")
 
 
 @admin.register(CourseEpisode)
 class CourseEpisodeAdmin(admin.ModelAdmin):
-    list_display = ("course", "title", "slug", "order", "duration_minutes", "is_preview")
+    list_display = ("course", "lesson", "title", "slug", "order", "duration_minutes", "is_preview")
     list_filter = ("is_preview",)
     prepopulated_fields = {"slug": ("title",)}
     search_fields = ("course__title", "title")
+    autocomplete_fields = ("lesson",)
+
+
+@admin.register(CourseQuiz)
+class CourseQuizAdmin(admin.ModelAdmin):
+    list_display = ("lesson", "title", "passing_score")
+    search_fields = ("lesson__title", "lesson__course__title")
+
+
+@admin.register(QuizAttempt)
+class QuizAttemptAdmin(admin.ModelAdmin):
+    list_display = ("user", "quiz", "score", "passed", "submitted_at")
+    list_filter = ("passed",)
 
 
 @admin.action(description=_("تایید نظرات دوره انتخاب‌شده"))

@@ -8,9 +8,10 @@ import type { CourseFile } from "@/types/api";
 
 type Props = {
   courseSlug: string;
+  episodeSlug?: string;
 };
 
-export function CourseMaterials({ courseSlug }: Props) {
+export function CourseMaterials({ courseSlug, episodeSlug }: Props) {
   const { token, loading: authLoading } = useAuth();
   const [files, setFiles] = useState<CourseFile[]>([]);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
@@ -30,7 +31,7 @@ export function CourseMaterials({ courseSlug }: Props) {
     setStatus("loading");
     setMessage("");
 
-    fetchCourseFiles(token, courseSlug)
+    fetchCourseFiles(token, courseSlug, episodeSlug)
       .then((data) => {
         if (cancelled) return;
         setFiles(data);
@@ -53,7 +54,7 @@ export function CourseMaterials({ courseSlug }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, token, courseSlug]);
+  }, [authLoading, token, courseSlug, episodeSlug]);
 
   return (
     <section className="rounded-xl border border-border bg-muted/20 p-4 sm:p-5">

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import { DIRECTION, LANG } from "@/lib/constants/locale";
 import { vazirmatn } from "@/lib/fonts";
 import { getCategories } from "@/lib/api/server-cache";
@@ -43,14 +44,14 @@ export default async function RootLayout({
       className={`${vazirmatn.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <head>
-        <script
+      <body className={`${vazirmatn.className} min-h-full max-w-full font-sans`}>
+        <Script
+          id="theme-init"
+          strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem("theme");var d=t==="dark"||(!t&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.classList.add("dark")}catch(e){}})();`,
           }}
         />
-      </head>
-      <body className={`${vazirmatn.className} min-h-full max-w-full font-sans`}>
         <JsonLd data={organizationSchema()} />
         <ThemeProvider>
         <AuthProvider>

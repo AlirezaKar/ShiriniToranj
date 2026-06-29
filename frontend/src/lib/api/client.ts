@@ -49,6 +49,23 @@ const isDev = process.env.NODE_ENV === "development";
 const CLIENT_TIMEOUT_MS = isDev ? 15_000 : 25_000;
 const SERVER_TIMEOUT_MS = isDev ? 10_000 : 60_000;
 
+function getApiBaseUrl(): string {
+  if (!isServer && isDev) {
+    return window.location.origin;
+  }
+  return API_BASE_URL;
+}
+
+/** Django APPEND_SLASH requires trailing slashes on API paths (especially POST). */
+function normalizeApiPath(path: string): string {
+  const qIndex = path.indexOf("?");
+  const pathname = qIndex === -1 ? path : path.slice(0, qIndex);
+  const query = qIndex === -1 ? "" : path.slice(qIndex);
+  if (!pathname.startsWith("/api/")) return path;
+  const normalized = pathname.endsWith("/") ? pathname : `${pathname}/`;
+  return `${normalized}${query}`;
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -58,7 +75,7 @@ async function apiFetchOnce<T>(
   params: Record<string, string | number | boolean | undefined> | undefined,
   options: FetchOptions,
 ): Promise<T> {
-  const url = new URL(path, API_BASE_URL);
+  const url = new URL(normalizeApiPath(path), getApiBaseUrl());
   if (params) {
     for (const [key, value] of Object.entries(params)) {
       if (value !== undefined && value !== "") {
@@ -116,6 +133,9 @@ async function apiFetchOnce<T>(
     } catch {
       /* ignore */
     }
+    if (res.status === 404 && path.startsWith("/api/")) {
+      detail += " — آیا Django روی پورت 8000 در حال اجراست؟ NEXT_PUBLIC_API_URL را بررسی کنید.";
+    }
     throw new ApiError(detail, res.status);
   }
   if (res.status === 204) return undefined as T;
@@ -162,7 +182,7 @@ export async function apiFetchAuthFormData<T>(
   formData: FormData,
   method: "POST" | "PATCH" | "PUT" = "POST",
 ): Promise<T> {
-  const url = new URL(path, API_BASE_URL);
+  const url = new URL(normalizeApiPath(path), getApiBaseUrl());
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS);
 
@@ -195,6 +215,9 @@ export async function apiFetchAuthFormData<T>(
       detail = parseApiErrorBody(err, fallback);
     } catch {
       /* ignore */
+    }
+    if (res.status === 404 && path.startsWith("/api/")) {
+      detail += " — آیا Django روی پورت 8000 در حال اجراست؟ NEXT_PUBLIC_API_URL را بررسی کنید.";
     }
     throw new ApiError(detail, res.status);
   }

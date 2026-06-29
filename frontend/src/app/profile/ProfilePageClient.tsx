@@ -9,11 +9,13 @@ import { routes } from "@/lib/constants/routes";
 import { formatPrice } from "@/lib/utils/formatPrice";
 import { fetchWallet } from "@/lib/api/wallet";
 import { fetchOrders } from "@/lib/api/orders";
+import { fetchMyCourseEnrollments } from "@/lib/api/courses";
 
 export default function ProfilePageClient() {
   const { user, token, loading, updatePhoneNumber } = useAuth();
   const [balance, setBalance] = useState<number | null>(null);
   const [orderCount, setOrderCount] = useState<number | null>(null);
+  const [courseCount, setCourseCount] = useState<number | null>(null);
   const [phoneInput, setPhoneInput] = useState("");
   const [phoneError, setPhoneError] = useState("");
   const [phoneBusy, setPhoneBusy] = useState(false);
@@ -26,6 +28,9 @@ export default function ProfilePageClient() {
     fetchOrders(token)
       .then((orders) => setOrderCount(orders.length))
       .catch(() => setOrderCount(null));
+    fetchMyCourseEnrollments(token)
+      .then((data) => setCourseCount(data.count))
+      .catch(() => setCourseCount(null));
   }, [token]);
 
   async function handlePhoneSubmit(e: FormEvent<HTMLFormElement>) {
@@ -132,7 +137,7 @@ export default function ProfilePageClient() {
           <span className="h-px flex-1 bg-border" />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Link
             href={routes.wallet}
             className="group rounded-xl border border-border bg-background p-6 shadow-sm transition hover:border-primary/50 hover:shadow-md"
@@ -156,6 +161,19 @@ export default function ProfilePageClient() {
             </p>
             <span className="mt-4 inline-block text-sm text-primary group-hover:underline">
               {fa.orders.title} →
+            </span>
+          </Link>
+
+          <Link
+            href={`${routes.courses}?tab=mine`}
+            className="group rounded-xl border border-border bg-background p-6 shadow-sm transition hover:border-primary/50 hover:shadow-md sm:col-span-2 lg:col-span-1"
+          >
+            <p className="text-sm text-muted-foreground">{fa.profile.myCourses}</p>
+            <p className="mt-2 text-2xl font-bold text-primary">
+              {courseCount != null ? fa.profile.coursesCount(courseCount) : "—"}
+            </p>
+            <span className="mt-4 inline-block text-sm text-primary group-hover:underline">
+              {fa.nav.courses} →
             </span>
           </Link>
         </div>

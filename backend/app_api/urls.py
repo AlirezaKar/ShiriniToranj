@@ -1,13 +1,23 @@
 from django.urls import path
 
+from app_account.instructor_views import (
+    InstructorCoursesListView,
+    InstructorProfileView,
+    InstructorPublicDetailView,
+    InstructorUserOptionsView,
+    ManageCourseEnrollmentsView,
+)
 from app_account.views import (
     AddressDetailView,
     AddressListCreateView,
+    ForgotPasswordView,
     LoginView,
     LogoutView,
+    MeCourseEnrollmentsView,
     MeView,
     RegisterView,
     ResendOtpView,
+    ResetPasswordView,
     VerifyOtpView,
 )
 from app_content.views import (
@@ -20,10 +30,14 @@ from app_content.views import (
     CourseListView,
     CourseMyReviewView,
     CoursePurchaseCallbackView,
-    CourseReviewCreateView,
+    CourseReviewListCreateView,
+    LessonQuizAttemptsView,
+    LessonQuizSubmitView,
+    LessonQuizView,
     TutorialDetailView,
     TutorialListView,
 )
+from app_reporting.views import CourseReportCreateView
 from app_payment.views import (
     WalletDetailView,
     WalletPayOrderView,
@@ -62,8 +76,11 @@ from app_manage.views import (
     ManageCourseDetailView,
     ManageCourseEpisodeDetailView,
     ManageCourseEpisodeListCreateView,
+    ManageCourseLessonDetailView,
+    ManageCourseLessonListCreateView,
     ManageCourseListCreateView,
     ManageEditorImageUploadView,
+    ManageLessonQuizView,
     ManageProductDetailView,
     ManageProductImageDetailView,
     ManageProductImageListCreateView,
@@ -79,9 +96,16 @@ urlpatterns = [
     path("auth/login/", LoginView.as_view(), name="api-auth-login"),
     path("auth/verify-otp/", VerifyOtpView.as_view(), name="api-auth-verify-otp"),
     path("auth/resend-otp/", ResendOtpView.as_view(), name="api-auth-resend-otp"),
+    path("auth/forgot-password/", ForgotPasswordView.as_view(), name="api-auth-forgot-password"),
+    path("auth/reset-password/", ResetPasswordView.as_view(), name="api-auth-reset-password"),
     path("auth/register/", RegisterView.as_view(), name="api-auth-register"),
     path("auth/logout/", LogoutView.as_view(), name="api-auth-logout"),
     path("auth/me/", MeView.as_view(), name="api-auth-me"),
+    path(
+        "me/course-enrollments/",
+        MeCourseEnrollmentsView.as_view(),
+        name="api-me-course-enrollments",
+    ),
     path("addresses/", AddressListCreateView.as_view(), name="api-addresses"),
     path("addresses/<int:pk>/", AddressDetailView.as_view(), name="api-address-detail"),
     path("cart/", CartView.as_view(), name="api-cart"),
@@ -143,7 +167,7 @@ urlpatterns = [
     ),
     path(
         "courses/<str:slug>/reviews/",
-        CourseReviewCreateView.as_view(),
+        CourseReviewListCreateView.as_view(),
         name="api-course-reviews",
     ),
     path(
@@ -151,6 +175,34 @@ urlpatterns = [
         CourseMyReviewView.as_view(),
         name="api-course-my-review",
     ),
+    path(
+        "courses/<str:slug>/report/",
+        CourseReportCreateView.as_view(),
+        name="api-course-report",
+    ),
+    path(
+        "courses/<str:slug>/lessons/<str:lesson_slug>/quiz/",
+        LessonQuizView.as_view(),
+        name="api-lesson-quiz",
+    ),
+    path(
+        "courses/<str:slug>/lessons/<str:lesson_slug>/quiz/submit/",
+        LessonQuizSubmitView.as_view(),
+        name="api-lesson-quiz-submit",
+    ),
+    path(
+        "courses/<str:slug>/lessons/<str:lesson_slug>/quiz/attempts/",
+        LessonQuizAttemptsView.as_view(),
+        name="api-lesson-quiz-attempts",
+    ),
+    path("instructors/<str:username>/", InstructorPublicDetailView.as_view(), name="api-instructor-detail"),
+    path(
+        "instructors/<str:username>/courses/",
+        InstructorCoursesListView.as_view(),
+        name="api-instructor-courses",
+    ),
+    path("instructor/profile/", InstructorProfileView.as_view(), name="api-instructor-profile"),
+    path("instructor/users/", InstructorUserOptionsView.as_view(), name="api-instructor-users"),
     path("tutorials/", TutorialListView.as_view(), name="api-tutorials"),
     path("tutorials/<str:slug>/", TutorialDetailView.as_view(), name="api-tutorial-detail"),
     path("support/thread/", SupportThreadView.as_view(), name="api-support-thread"),
@@ -198,5 +250,25 @@ urlpatterns = [
         "manage/courses/<str:slug>/episodes/<str:episode_slug>/",
         ManageCourseEpisodeDetailView.as_view(),
         name="api-manage-course-episode-detail",
+    ),
+    path(
+        "manage/courses/<str:slug>/lessons/",
+        ManageCourseLessonListCreateView.as_view(),
+        name="api-manage-course-lessons",
+    ),
+    path(
+        "manage/courses/<str:slug>/lessons/<str:lesson_slug>/",
+        ManageCourseLessonDetailView.as_view(),
+        name="api-manage-course-lesson-detail",
+    ),
+    path(
+        "manage/courses/<str:slug>/lessons/<str:lesson_slug>/quiz/",
+        ManageLessonQuizView.as_view(),
+        name="api-manage-lesson-quiz",
+    ),
+    path(
+        "manage/courses/<str:slug>/enrollments/",
+        ManageCourseEnrollmentsView.as_view(),
+        name="api-manage-course-enrollments",
     ),
 ]

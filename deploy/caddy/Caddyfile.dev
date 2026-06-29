@@ -1,5 +1,5 @@
 # Local dev reverse proxy — single entry point on http://localhost:8080
-# Requires: Next.js on :3000, Django on :8000
+# Requires: Next.js on :5173, Django on :8000
 # Run: caddy run --config deploy/caddy/Caddyfile.dev
 
 :8080 {
@@ -20,6 +20,6 @@
 	}
 
 	handle {
-		reverse_proxy 127.0.0.1:3000
+		reverse_proxy 127.0.0.1:5173
 	}
 }

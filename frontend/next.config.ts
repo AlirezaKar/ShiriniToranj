@@ -32,6 +32,18 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["lucide-react", "@tinymce/tinymce-react"],
   },
+  async rewrites() {
+    if (process.env.NODE_ENV !== "development") return [];
+    const upstream = (process.env.API_URL_INTERNAL || defaultApi).replace(/\/$/, "");
+    return {
+      fallback: [
+        { source: "/api/:path*", destination: `${upstream}/api/:path*` },
+        { source: "/admin/:path*", destination: `${upstream}/admin/:path*` },
+        { source: "/media/:path*", destination: `${upstream}/media/:path*` },
+        { source: "/static/:path*", destination: `${upstream}/static/:path*` },
+      ],
+    };
+  },
 };
 
 export default nextConfig;

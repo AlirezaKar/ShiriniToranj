@@ -117,18 +117,33 @@ export function articleSchema(post: BlogPostDetail) {
 export function courseSchema(course: CourseDetail) {
   const image = resolveMediaUrl(course.thumbnail) ?? absoluteUrl("/og-default.svg");
 
+  const aggregateRating =
+    course.review_count > 0 && course.average_rating != null
+      ? {
+          "@type": "AggregateRating",
+          ratingValue: course.average_rating.toFixed(1),
+          reviewCount: course.review_count,
+          bestRating: 5,
+          worstRating: 1,
+        }
+      : undefined;
+
   return {
     "@context": "https://schema.org",
     "@type": "Course",
     name: course.title,
     description: course.description.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
     image,
+    ...(aggregateRating ? { aggregateRating } : {}),
     provider: {
       "@type": "Organization",
       name: SITE_NAME,
       url: absoluteUrl("/"),
     },
-    instructor: { "@type": "Person", name: course.instructor_name },
+    instructor: {
+      "@type": "Person",
+      name: course.instructor?.display_name ?? course.instructor_name,
+    },
     offers: course.is_free
       ? {
           "@type": "Offer",

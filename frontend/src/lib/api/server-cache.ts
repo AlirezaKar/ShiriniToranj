@@ -54,7 +54,7 @@ function cachedBySlug<T>(
   slug: string,
 ): Promise<T> {
   return withPersistentCache(
-    `${namespace}:${slug}`,
+    `${namespace}:v3:${slug}`,
     [namespace, slug],
     [tagFn(slug)],
     DETAIL_REVALIDATE,

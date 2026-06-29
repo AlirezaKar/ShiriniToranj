@@ -68,6 +68,11 @@ export function getContinueEpisodeSlug(
   return firstEpisodeSlug;
 }
 
+export function isEpisodeWatched(courseSlug: string, episodeSlug: string): boolean {
+  const progress = getCourseProgress(courseSlug);
+  return progress?.watchedEpisodeSlugs.includes(episodeSlug) ?? false;
+}
+
 export function listCoursesWithProgress(): string[] {
   return Object.keys(readStore());
 }

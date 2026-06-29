@@ -110,7 +110,14 @@ class Course(models.Model):
     title = models.CharField(_("عنوان دوره"), max_length=255)
     slug = models.SlugField(_("نامک"), max_length=280, unique=True, allow_unicode=True)
     description = models.TextField(_("توضیحات"))
-    instructor_name = models.CharField(_("مدرس"), max_length=120, default="تیم آموزش")
+    instructor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name=_("مدرس"),
+        on_delete=models.PROTECT,
+        related_name="taught_courses",
+        null=True,
+        blank=True,
+    )
     thumbnail = models.ImageField(
         _("تصویر"),
         upload_to=course_thumbnail_upload_to,
@@ -121,6 +128,11 @@ class Course(models.Model):
     is_free = models.BooleanField(_("رایگان"), default=False)
     price = models.PositiveIntegerField(_("قیمت (تومان)"), null=True, blank=True)
     is_published = models.BooleanField(_("منتشر شده"), default=True)
+    allow_video_download = models.BooleanField(
+        _("اجازه دانلود ویدیو"),
+        default=False,
+        help_text=_("اگر فعال باشد، دانشجویان ثبت‌نام‌شده می‌توانند ویدیوها را دانلود کنند."),
+    )
     created_at = models.DateTimeField(_("تاریخ ایجاد"), auto_now_add=True)
 
     class Meta:
@@ -138,6 +150,28 @@ class Course(models.Model):
             super().save(update_fields=updated)
 
 
+class CourseLesson(models.Model):
+    course = models.ForeignKey(
+        Course,
+        verbose_name=_("دوره"),
+        on_delete=models.CASCADE,
+        related_name="lessons",
+    )
+    title = models.CharField(_("عنوان فصل"), max_length=255)
+    slug = models.SlugField(_("نامک"), max_length=280, allow_unicode=True)
+    order = models.PositiveIntegerField(_("ترتیب"), default=0)
+    description = models.TextField(_("توضیحات"), blank=True)
+
+    class Meta:
+        verbose_name = _("فصل دوره")
+        verbose_name_plural = _("فصل‌های دوره")
+        ordering = ["order", "id"]
+        unique_together = ("course", "slug")
+
+    def __str__(self) -> str:
+        return f"{self.course.title} — {self.title}"
+
+
 class CourseFile(models.Model):
     """فایل‌های دوره (مواد اولیه، PDF، متن و …) — فقط برای ثبت‌نام‌شده‌ها."""
 
@@ -146,6 +180,15 @@ class CourseFile(models.Model):
         verbose_name=_("دوره"),
         on_delete=models.CASCADE,
         related_name="files",
+    )
+    episode = models.ForeignKey(
+        "CourseEpisode",
+        verbose_name=_("جلسه"),
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="files",
+        help_text=_("خالی = فایل کل دوره؛ در غیر این صورت فقط در همان جلسه نمایش داده می‌شود."),
     )
     title = models.CharField(_("عنوان"), max_length=200)
     file = models.FileField(_("فایل"), upload_to=course_file_upload_to)
@@ -175,6 +218,14 @@ class CourseEpisode(models.Model):
         on_delete=models.CASCADE,
         related_name="episodes",
     )
+    lesson = models.ForeignKey(
+        CourseLesson,
+        verbose_name=_("فصل"),
+        on_delete=models.CASCADE,
+        related_name="episodes",
+        null=True,
+        blank=True,
+    )
     title = models.CharField(_("عنوان جلسه"), max_length=255)
     slug = models.SlugField(_("نامک"), max_length=280, allow_unicode=True)
     order = models.PositiveIntegerField(_("ترتیب"), default=0)
@@ -191,6 +242,87 @@ class CourseEpisode(models.Model):
 
     def __str__(self) -> str:
         return f"{self.course.title} — {self.title}"
+
+
+class CourseQuiz(models.Model):
+    lesson = models.OneToOneField(
+        CourseLesson,
+        verbose_name=_("فصل"),
+        on_delete=models.CASCADE,
+        related_name="quiz",
+    )
+    title = models.CharField(_("عنوان آزمون"), max_length=255)
+    passing_score = models.PositiveSmallIntegerField(_("حداقل نمره قبولی (٪)"), default=70)
+
+    class Meta:
+        verbose_name = _("آزمون فصل")
+        verbose_name_plural = _("آزمون‌های فصل")
+
+    def __str__(self) -> str:
+        return f"{self.lesson} — {self.title}"
+
+
+class QuizQuestion(models.Model):
+    quiz = models.ForeignKey(
+        CourseQuiz,
+        verbose_name=_("آزمون"),
+        on_delete=models.CASCADE,
+        related_name="questions",
+    )
+    text = models.TextField(_("متن سوال"))
+    order = models.PositiveIntegerField(_("ترتیب"), default=0)
+
+    class Meta:
+        verbose_name = _("سوال آزمون")
+        verbose_name_plural = _("سوالات آزمون")
+        ordering = ["order", "id"]
+
+    def __str__(self) -> str:
+        return self.text[:60]
+
+
+class QuizChoice(models.Model):
+    question = models.ForeignKey(
+        QuizQuestion,
+        verbose_name=_("سوال"),
+        on_delete=models.CASCADE,
+        related_name="choices",
+    )
+    text = models.CharField(_("گزینه"), max_length=500)
+    is_correct = models.BooleanField(_("پاسخ صحیح"), default=False)
+
+    class Meta:
+        verbose_name = _("گزینه آزمون")
+        verbose_name_plural = _("گزینه‌های آزمون")
+
+    def __str__(self) -> str:
+        return self.text[:60]
+
+
+class QuizAttempt(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name=_("کاربر"),
+        on_delete=models.CASCADE,
+        related_name="quiz_attempts",
+    )
+    quiz = models.ForeignKey(
+        CourseQuiz,
+        verbose_name=_("آزمون"),
+        on_delete=models.CASCADE,
+        related_name="attempts",
+    )
+    score = models.PositiveSmallIntegerField(_("نمره (٪)"))
+    passed = models.BooleanField(_("قبول شده"))
+    submitted_at = models.DateTimeField(_("تاریخ ارسال"), auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("تلاش آزمون")
+        verbose_name_plural = _("تلاش‌های آزمون")
+        ordering = ["-submitted_at"]
+
+    def __str__(self) -> str:
+        return f"{self.user} — {self.quiz} ({self.score}%)"
 
 
 class CourseReview(models.Model):

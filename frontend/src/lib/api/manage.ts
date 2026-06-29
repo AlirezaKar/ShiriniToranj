@@ -5,6 +5,8 @@ import type {
   ManageCategory,
   ManageCourse,
   ManageCourseEpisode,
+  ManageCourseLesson,
+  ManageCourseQuiz,
   ManageProduct,
   ManageTutorial,
   UploadResult,
@@ -256,6 +258,10 @@ export async function fetchManageCourse(token: string, slug: string): Promise<Ma
   return apiFetchAuth<ManageCourse>(endpoints.manageCourse(slug), token);
 }
 
+export async function fetchManageCourses(token: string): Promise<ManageCourse[]> {
+  return apiFetchAuth<ManageCourse[]>(endpoints.manageCourses, token);
+}
+
 export async function createManageCourse(
   token: string,
   data: FormData | Record<string, unknown>,
@@ -319,4 +325,75 @@ export async function deleteManageCourseEpisode(
   await apiFetchAuth<void>(endpoints.manageCourseEpisode(courseSlug, episodeSlug), token, {
     method: "DELETE",
   });
+}
+
+export async function fetchManageCourseLessons(
+  token: string,
+  courseSlug: string,
+): Promise<ManageCourseLesson[]> {
+  const data = await apiFetchAuth<{ lessons: ManageCourseLesson[] }>(
+    endpoints.manageCourseLessons(courseSlug),
+    token,
+  );
+  return data.lessons;
+}
+
+export async function createManageCourseLesson(
+  token: string,
+  courseSlug: string,
+  data: Record<string, unknown>,
+): Promise<ManageCourseLesson> {
+  return apiFetchAuth<ManageCourseLesson>(endpoints.manageCourseLessons(courseSlug), token, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateManageCourseLesson(
+  token: string,
+  courseSlug: string,
+  lessonSlug: string,
+  data: Record<string, unknown>,
+): Promise<ManageCourseLesson> {
+  return apiFetchAuth<ManageCourseLesson>(
+    endpoints.manageCourseLesson(courseSlug, lessonSlug),
+    token,
+    { method: "PATCH", body: JSON.stringify(data) },
+  );
+}
+
+export async function deleteManageCourseLesson(
+  token: string,
+  courseSlug: string,
+  lessonSlug: string,
+): Promise<void> {
+  await apiFetchAuth<void>(endpoints.manageCourseLesson(courseSlug, lessonSlug), token, {
+    method: "DELETE",
+  });
+}
+
+export async function fetchManageLessonQuiz(
+  token: string,
+  courseSlug: string,
+  lessonSlug: string,
+): Promise<ManageCourseQuiz | null> {
+  const data = await apiFetchAuth<{ quiz: ManageCourseQuiz | null }>(
+    endpoints.manageLessonQuiz(courseSlug, lessonSlug),
+    token,
+  );
+  return data.quiz;
+}
+
+export async function saveManageLessonQuiz(
+  token: string,
+  courseSlug: string,
+  lessonSlug: string,
+  payload: Record<string, unknown>,
+): Promise<ManageCourseQuiz> {
+  const data = await apiFetchAuth<{ quiz: ManageCourseQuiz }>(
+    endpoints.manageLessonQuiz(courseSlug, lessonSlug),
+    token,
+    { method: "PUT", body: JSON.stringify(payload) },
+  );
+  return data.quiz;
 }

@@ -3,7 +3,22 @@ from rest_framework import serializers
 import mimetypes
 import os
 
-from app_content.models import BlogComment, BlogPost, Course, CourseEpisode, CourseFile, CourseReview, Tutorial
+from app_account.instructor_serializers import InstructorBriefSerializer
+from app_content.access import episode_video_download_url, user_can_watch_episode
+from app_content.models import (
+    BlogComment,
+    BlogPost,
+    Course,
+    CourseEpisode,
+    CourseFile,
+    CourseLesson,
+    CourseQuiz,
+    CourseReview,
+    QuizAttempt,
+    QuizChoice,
+    QuizQuestion,
+    Tutorial,
+)
 from app_product.serializers import absolute_media_url
 
 
@@ -119,6 +134,10 @@ class TutorialSerializer(serializers.ModelSerializer):
 
 
 class CourseEpisodeSerializer(serializers.ModelSerializer):
+    can_watch = serializers.SerializerMethodField()
+    video_url = serializers.SerializerMethodField()
+    video_download_url = serializers.SerializerMethodField()
+
     class Meta:
         model = CourseEpisode
         fields = (
@@ -126,20 +145,45 @@ class CourseEpisodeSerializer(serializers.ModelSerializer):
             "title",
             "slug",
             "order",
+            "can_watch",
             "video_url",
+            "video_download_url",
             "duration_minutes",
             "is_preview",
             "description",
         )
 
+    def _user(self):
+        request = self.context.get("request")
+        if not request:
+            return None
+        return request.user
+
+    def get_can_watch(self, obj: CourseEpisode) -> bool:
+        return user_can_watch_episode(self._user(), obj)
+
+    def get_video_url(self, obj: CourseEpisode) -> str | None:
+        if not user_can_watch_episode(self._user(), obj):
+            return None
+        return obj.video_url or None
+
+    def get_video_download_url(self, obj: CourseEpisode) -> str | None:
+        return episode_video_download_url(self._user(), obj)
+
 
 class CourseListSerializer(serializers.ModelSerializer):
     thumbnail = serializers.SerializerMethodField()
     episode_count = serializers.IntegerField(read_only=True)
+    lesson_count = serializers.SerializerMethodField()
     total_duration_minutes = serializers.IntegerField(read_only=True)
     level_label = serializers.CharField(source="get_level_display", read_only=True)
     first_episode_slug = serializers.SerializerMethodField()
     is_enrolled = serializers.SerializerMethodField()
+    average_rating = serializers.SerializerMethodField()
+    review_count = serializers.IntegerField(read_only=True)
+    enrollment_count = serializers.IntegerField(read_only=True)
+    instructor = InstructorBriefSerializer(read_only=True)
+    instructor_name = serializers.SerializerMethodField()
 
     class Meta:
         model = Course
@@ -148,18 +192,41 @@ class CourseListSerializer(serializers.ModelSerializer):
             "title",
             "slug",
             "description",
+            "instructor",
             "instructor_name",
             "thumbnail",
             "level",
             "level_label",
             "is_free",
             "price",
+            "allow_video_download",
             "episode_count",
+            "lesson_count",
             "total_duration_minutes",
             "first_episode_slug",
             "is_enrolled",
+            "average_rating",
+            "review_count",
+            "enrollment_count",
             "created_at",
         )
+
+    def get_instructor_name(self, obj: Course) -> str:
+        if obj.instructor_id:
+            return obj.instructor.display_name
+        return "تیم آموزش"
+
+    def get_lesson_count(self, obj: Course) -> int:
+        annotated = getattr(obj, "lesson_count", None)
+        if annotated is not None:
+            return int(annotated)
+        return obj.lessons.count()
+
+    def get_average_rating(self, obj: Course) -> float | None:
+        avg = getattr(obj, "average_rating", None)
+        if avg is None:
+            return None
+        return round(float(avg), 1)
 
     def get_thumbnail(self, obj: Course) -> str | None:
         return absolute_media_url(self.context.get("request"), obj.thumbnail)
@@ -181,6 +248,38 @@ class CourseListSerializer(serializers.ModelSerializer):
         if not request or not request.user.is_authenticated:
             return False
         return obj.enrollments.filter(user_id=request.user.id).exists()
+
+
+class CourseLessonSerializer(serializers.ModelSerializer):
+    episodes = CourseEpisodeSerializer(many=True, read_only=True)
+    has_quiz = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CourseLesson
+        fields = ("id", "title", "slug", "order", "description", "episodes", "has_quiz")
+
+    def get_has_quiz(self, obj: CourseLesson) -> bool:
+        return hasattr(obj, "quiz") and obj.quiz_id is not None
+
+
+class CourseDetailSerializer(CourseListSerializer):
+    lessons = CourseLessonSerializer(many=True, read_only=True)
+    reviews = serializers.SerializerMethodField()
+
+    class Meta(CourseListSerializer.Meta):
+        fields = CourseListSerializer.Meta.fields + ("lessons", "reviews")
+
+    def get_reviews(self, obj: Course) -> list:
+        prefetched = getattr(obj, "_prefetched_reviews", None)
+        if prefetched is not None:
+            reviews = prefetched[:12]
+        else:
+            reviews = (
+                obj.reviews.filter(is_approved=True)
+                .select_related("user")
+                .order_by("-created_at")[:12]
+            )
+        return CourseReviewSerializer(reviews, many=True, context=self.context).data
 
 
 class CourseReviewSerializer(serializers.ModelSerializer):
@@ -205,21 +304,43 @@ class CourseReviewCreateSerializer(serializers.Serializer):
         return cleaned
 
 
-class CourseDetailSerializer(CourseListSerializer):
-    episodes = CourseEpisodeSerializer(many=True, read_only=True)
+class QuizChoicePublicSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = QuizChoice
+        fields = ("id", "text")
 
-    class Meta(CourseListSerializer.Meta):
-        fields = CourseListSerializer.Meta.fields + ("episodes",)
+
+class QuizQuestionPublicSerializer(serializers.ModelSerializer):
+    choices = QuizChoicePublicSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = QuizQuestion
+        fields = ("id", "text", "order", "choices")
+
+
+class CourseQuizPublicSerializer(serializers.ModelSerializer):
+    questions = QuizQuestionPublicSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = CourseQuiz
+        fields = ("id", "title", "passing_score", "questions")
+
+
+class QuizAttemptSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = QuizAttempt
+        fields = ("id", "score", "passed", "submitted_at")
 
 
 class CourseFileSerializer(serializers.ModelSerializer):
     url = serializers.SerializerMethodField()
     filename = serializers.SerializerMethodField()
     content_type = serializers.SerializerMethodField()
+    episode_slug = serializers.SerializerMethodField()
 
     class Meta:
         model = CourseFile
-        fields = ("id", "title", "url", "filename", "content_type", "order", "created_at")
+        fields = ("id", "title", "url", "filename", "content_type", "order", "episode_slug", "created_at")
 
     def get_url(self, obj: CourseFile) -> str | None:
         return absolute_media_url(self.context.get("request"), obj.file)
@@ -236,3 +357,8 @@ class CourseFileSerializer(serializers.ModelSerializer):
             return "application/octet-stream"
         guessed, _ = mimetypes.guess_type(obj.original_filename or obj.file.name)
         return guessed or "application/octet-stream"
+
+    def get_episode_slug(self, obj: CourseFile) -> str | None:
+        if obj.episode_id:
+            return obj.episode.slug
+        return None

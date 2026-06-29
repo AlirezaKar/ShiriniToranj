@@ -8,9 +8,12 @@ import { useHorizontalCarousel } from "@/lib/hooks/useHorizontalCarousel";
 import { ProductCard } from "@/components/product/ProductCard";
 import type { ProductListItem } from "@/types/api";
 
-/** Same cell width as TodaysSalesSection: grid-cols-2 gap-4, md:grid-cols-3 */
+/** 1 card on very small phones, 2 from xs, 3 from md — aligned with TodaysSalesSection */
 const PRODUCT_CARD_SLOT_CLASS =
-  "min-w-0 shrink-0 grow-0 snap-start basis-[calc(50%-0.5rem)] md:basis-[calc(33.333%-0.667rem)]";
+  "w-[78vw] min-w-0 shrink-0 grow-0 snap-start xs:w-auto xs:basis-[calc(50%-0.5rem)] md:basis-[calc(33.333%-0.667rem)]";
+
+const HOME_PRODUCT_IMAGE_SIZES =
+  "(max-width:480px) 78vw, (max-width:640px) 50vw, (max-width:1024px) 33vw, 25vw";
 
 type Props = { products: ProductListItem[] };
 
@@ -61,7 +64,12 @@ export function ProductGridSection({ products }: Props) {
               data-product-card
               className={PRODUCT_CARD_SLOT_CLASS}
             >
-              <ProductCard product={product} priority={index === 0} className="h-full" />
+              <ProductCard
+                product={product}
+                priority={index === 0}
+                imageSizes={HOME_PRODUCT_IMAGE_SIZES}
+                className="h-full"
+              />
             </div>
           ))}
         </CarouselFrame>

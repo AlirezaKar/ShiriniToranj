@@ -19,6 +19,12 @@ from app_account.otp import (
     verify_challenge,
 )
 from app_account.serializers import AddressCreateSerializer, AddressSerializer
+from app_account.password_reset import (
+    create_reset_challenge,
+    reset_challenge_payload,
+    verify_reset_challenge,
+)
+from app_account.email import send_password_reset_email
 from app_account.sms import SmsGatewayError, send_login_otp
 from app_account.validators import validate_email_address, validate_iran_mobile
 
@@ -197,6 +203,93 @@ class ResendOtpView(APIView):
         return Response(otp_challenge_payload(challenge, plain_code=plain_code))
 
 
+def find_user_for_password_reset(identifier: str) -> User | None:
+    identifier = identifier.strip()
+    if not identifier:
+        return None
+    if "@" in identifier:
+        return User.objects.filter(email__iexact=identifier, is_active=True).first()
+    return User.objects.filter(username__iexact=identifier, is_active=True).first()
+
+
+class ForgotPasswordView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        identifier = str(request.data.get("email", "") or request.data.get("identifier", "")).strip()
+        if not identifier:
+            return Response(
+                {"detail": "ایمیل یا نام کاربری الزامی است."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user = find_user_for_password_reset(identifier)
+        if not user:
+            return Response(
+                {"detail": "حسابی با این مشخصات یافت نشد."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        destination = user.email or user.username
+        try:
+            challenge, plain_code = create_reset_challenge(user)
+            send_password_reset_email(email=destination, code=plain_code)
+        except OtpResendTooSoonError as exc:
+            return Response({"detail": exc.message}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
+        payload = reset_challenge_payload(challenge, plain_code=plain_code)
+        payload["detail"] = "کد بازیابی ارسال شد."
+        return Response(payload)
+
+
+class ResetPasswordView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        challenge_id_raw = str(request.data.get("challenge_id", "")).strip()
+        code = str(request.data.get("code", "")).strip()
+        new_password = str(request.data.get("new_password", ""))
+        confirm_password = str(request.data.get("confirm_password", ""))
+
+        if not challenge_id_raw or not code or not new_password:
+            return Response(
+                {"detail": "کد بازیابی و رمز عبور جدید الزامی است."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if new_password != confirm_password:
+            return Response(
+                {"detail": "رمز عبور و تکرار آن یکسان نیست."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if len(new_password) < 8:
+            return Response(
+                {"detail": "رمز عبور باید حداقل ۸ کاراکتر باشد."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            challenge_id = uuid.UUID(challenge_id_raw)
+        except ValueError:
+            return Response(
+                {"detail": "درخواست بازیابی نامعتبر است."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            user = verify_reset_challenge(challenge_id, code)
+        except OtpError as exc:
+            status_code = status.HTTP_400_BAD_REQUEST
+            if isinstance(exc, OtpResendTooSoonError):
+                status_code = status.HTTP_429_TOO_MANY_REQUESTS
+            return Response({"detail": exc.message}, status=status_code)
+
+        user.set_password(new_password)
+        user.save(update_fields=["password"])
+        Token.objects.filter(user=user).delete()
+
+        return Response({"detail": "رمز عبور با موفقیت تغییر کرد. اکنون می‌توانید وارد شوید."})
+
+
 class RegisterView(APIView):
     permission_classes = [permissions.AllowAny]
 
@@ -352,3 +445,18 @@ class MeView(APIView):
                 "is_superuser": user.is_superuser,
             }
         )
+
+
+class MeCourseEnrollmentsView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from app_content.models import CourseEnrollment
+
+        slugs = list(
+            CourseEnrollment.objects.filter(user=request.user)
+            .select_related("course")
+            .order_by("-enrolled_at")
+            .values_list("course__slug", flat=True)
+        )
+        return Response({"slugs": slugs, "count": len(slugs)})
