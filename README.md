@@ -12,6 +12,8 @@ Persian (RTL) e-commerce platform for homemade sweets and cakes. The stack is a 
 
 [Watch the walkthrough (MP4)](docs/preview/walkthrough.mp4?raw=true) to browse the Persian storefront, open a product, and add it to the cart. The demo catalog uses fictional products and generated pastry photos.
 
+https://github.com/user-attachments/assets/6cffeb27-2503-46cc-8c5d-04afa3b73f8d
+
 | Catalog | Product details | Cart |
 | --- | --- | --- |
 | ![Persian storefront with a seeded pastry catalog](docs/preview/catalog.png) | ![Details for a sample pistachio and rose cake](docs/preview/product-details.png) | ![Shopping cart with the sample cake](docs/preview/cart.png) |
