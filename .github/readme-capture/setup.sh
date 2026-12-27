@@ -5,6 +5,7 @@ export DJANGO_DEBUG=true DJANGO_USE_LOCMEM_CACHE=true SERVE_MEDIA=true
 export DJANGO_SECRET_KEY=readme-preview-local-only-django-key
 export NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 API_URL_INTERNAL=http://127.0.0.1:8000
 export FRONTEND_URL=http://127.0.0.1:5173 PAYMENT_GATEWAY_MOCK=true SMS_GATEWAY_MOCK=true EMAIL_GATEWAY_MOCK=true
+sudo localedef -i fa_IR -f UTF-8 fa_IR.UTF-8
 python -m pip install -r requirements.txt
 (
   cd backend
