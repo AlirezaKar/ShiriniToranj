@@ -10,9 +10,13 @@ python -m pip install -r requirements.txt
   cd backend
   python manage.py migrate --noinput
   python manage.py shell < ../.github/readme-capture/seed.py
-  python manage.py runserver 127.0.0.1:8000 --noreload
-) >"$RUNNER_TEMP/preview-django.log" 2>&1 &
+) >"$RUNNER_TEMP/preview-seed.log" 2>&1 || {
+  tail -n 20 "$RUNNER_TEMP/preview-seed.log"
+  grep -E '^[[:alpha:]_.]+(Error|Exception):' "$RUNNER_TEMP/preview-seed.log" | tail -n 4 | while IFS= read -r line; do printf '::error::%s\n' "$line"; done
+  exit 1
+}
+(cd backend && python manage.py runserver 127.0.0.1:8000 --noreload) >"$RUNNER_TEMP/preview-django.log" 2>&1 &
+curl -sS --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:8000/api/ >/dev/null
 npm --prefix frontend install --no-audit --no-fund
 npm --prefix frontend run dev -- --hostname 127.0.0.1 --port 5173 >"$RUNNER_TEMP/preview-next.log" 2>&1 &
-curl -sS --retry 40 --retry-all-errors --retry-delay 1 http://127.0.0.1:8000/api/ >/dev/null
-curl -fsS --retry 40 --retry-all-errors --retry-delay 1 --max-time 35 http://127.0.0.1:5173/products >/dev/null
+curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 25 --retry-max-time 65 http://127.0.0.1:5173/products >/dev/null
