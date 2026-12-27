@@ -8,6 +8,14 @@ Persian (RTL) e-commerce platform for homemade sweets and cakes. The stack is a 
 | Frontend  | http://127.0.0.1:5173/   | 5173 |
 | Admin     | http://127.0.0.1:8000/admin/ | 8000 |
 
+## Preview
+
+[Watch the walkthrough (MP4)](docs/preview/walkthrough.mp4?raw=true) to browse the Persian storefront, open a product, and add it to the cart. The demo catalog uses fictional products and generated pastry photos.
+
+| Catalog | Product details | Cart |
+| --- | --- | --- |
+| ![Persian storefront with a seeded pastry catalog](docs/preview/catalog.png) | ![Details for a sample pistachio and rose cake](docs/preview/product-details.png) | ![Shopping cart with the sample cake](docs/preview/cart.png) |
+
 ## Features
 
 - Product catalog with categories, images, and comments
