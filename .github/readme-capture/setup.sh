@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export DB_NAME=sweats_ecommerce DB_USER=postgres DB_PASSWORD=local-preview-postgres DB_HOST=127.0.0.1
+export DJANGO_DEBUG=true DJANGO_USE_LOCMEM_CACHE=true SERVE_MEDIA=true
+export NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 API_URL_INTERNAL=http://127.0.0.1:8000
+export FRONTEND_URL=http://127.0.0.1:5173 PAYMENT_GATEWAY_MOCK=true SMS_GATEWAY_MOCK=true EMAIL_GATEWAY_MOCK=true
+python -m pip install -r requirements.txt
+(
+  cd backend
+  python manage.py migrate --noinput
+  python manage.py shell < ../.github/readme-capture/seed.py
+  python manage.py runserver 127.0.0.1:8000 --noreload
+) >"$RUNNER_TEMP/preview-django.log" 2>&1 &
+npm --prefix frontend ci --no-audit --no-fund
+npm --prefix frontend run dev -- --hostname 127.0.0.1 --port 5173 >"$RUNNER_TEMP/preview-next.log" 2>&1 &
+curl -sS --retry 40 --retry-all-errors --retry-delay 1 http://127.0.0.1:8000/api/ >/dev/null
+curl -fsS --retry 40 --retry-all-errors --retry-delay 1 --max-time 35 http://127.0.0.1:5173/products >/dev/null
